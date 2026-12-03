@@ -5,7 +5,7 @@ das Lua-Menü so, wie es am Sender (ELRS-Lua) erscheint. Alles kommt aus dem
 Firmware-Code; nur die Antworten des Moduls sind simuliert. Es geht nichts an
 ein echtes Modul.
 
-Varianten: RC-Multiswitch: ESP32 Basis/TXRX / ESP32-S3 / ESP32-C3, MultiSwitch V2: V2 (ohne MKan)
+Varianten: RC-Multiswitch: ESP32 Basis/TXRX / ESP32-S3 / ESP32-C3
 
 **Ansehen:** [Prüfstand öffnen](https://raw.githack.com/mnorden81/ESP32-Multiswitch-Basis_Ziege-One/main/pruefstand/pruefstand.html)
 (oder die Datei `pruefstand.html` herunterladen und im Browser öffnen).

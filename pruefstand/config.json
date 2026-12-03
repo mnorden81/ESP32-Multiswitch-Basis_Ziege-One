@@ -77,38 +77,6 @@
       "api_init": [
         "nvsReset"
       ]
-    },
-    {
-      "id": "v2",
-      "name": "MultiSwitch V2",
-      "dir": "MultiSwitch_ESP32",
-      "page": {
-        "file": "webui.h",
-        "var": "WEBUI_HTML"
-      },
-      "mock": "mock_multiswitch.js",
-      "version": "Version",
-      "lua": {
-        "files": [
-          "src/RC_Common/rc_common.h",
-          "src/RC_Common/uart_roles.h",
-          "MultiSwitch_ESP32.ino"
-        ]
-      },
-      "export": [
-        "OutPin",
-        "Ausgang_Name?",
-        "Ausgang_Kanal?"
-      ],
-      "variants": [
-        {
-          "id": "v2",
-          "name": "V2 (ohne MKan)",
-          "defines": {
-            "CONFIG_IDF_TARGET_ESP32": "1"
-          }
-        }
-      ]
     }
   ]
 }
