@@ -5,7 +5,7 @@ name: Build
 #      Host-Tests (CRSF, Lua-Menue, LED, Einstellungen) ausfuehren.
 #      v5.00: Sketch RC_Multiswitch zusaetzlich gegen FIRMWARE.sha256 (gleiche
 #      Datei in RC-Multiswitch-ESP32-C3/-S3).
-#   2. Beide Sketches mit festem Core kompilieren und die Images
+#   2. Den Sketch mit festem Core kompilieren und die Images
 #      hochladen (*.ino.bin = OTA-Update, *.merged.bin = Komplett-Image).
 
 on:
@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Kopien unveraendert (MANIFEST.sha256)
         run: |
-          for d in MultiSwitch_ESP32 RC_Multiswitch; do
+          for d in RC_Multiswitch; do
             (cd $d/src/RC_Common && sha256sum -c --quiet MANIFEST.sha256) || exit 1
           done
       - name: Firmware RC_Multiswitch unveraendert (FIRMWARE.sha256)
@@ -37,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sketch: [ MultiSwitch_ESP32, RC_Multiswitch ]
+        sketch: [ RC_Multiswitch ]
     steps:
       - uses: actions/checkout@v5
 

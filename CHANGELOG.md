@@ -1,6 +1,6 @@
 # Versionsgeschichte ESP32-MultiSwitch
 
-Dieses Repo enthält zwei Sketche: **V2** (`MultiSwitch_ESP32/`) und ab v5.00 **RC_Multiswitch** (`RC_Multiswitch/`) für die Platinen Basis und TXRX. RC_Multiswitch ist dieselbe Firmware wie in RC-Multiswitch-ESP32-C3/-S3 und hat dieselben Versionsnummern (alle Versionen ab v4.00 siehe dort). Bis v3.17 gab es getrennte Ordner `MultiSwitch_ESP32_V3/` und `MultiSwitch_ESP32_TXRX/` (Stand in der Git-Historie). Die Version wird bei jeder Änderung erhöht, weil sie als CRSF „Parameter Version Number“ an den Sender geht. Neueste Version oben.
+Dieses Repo enthält nur noch **RC_Multiswitch** (`RC_Multiswitch/`) für die Platinen Basis und TXRX. Der Ordner `MultiSwitch_ESP32/` (V2 v2.08) wurde am 03.12.2026 entfernt, V2 gibt es weiter als Release V2.08; die alten Word-Projektbeschreibungen liegen in der Git-Historie. RC_Multiswitch ist dieselbe Firmware wie in RC-Multiswitch-ESP32-C3/-S3 und hat dieselben Versionsnummern (alle Versionen ab v4.00 siehe dort). Bis v3.17 gab es getrennte Ordner `MultiSwitch_ESP32_V3/` und `MultiSwitch_ESP32_TXRX/` (Stand in der Git-Historie). Die Version wird bei jeder Änderung erhöht, weil sie als CRSF „Parameter Version Number“ an den Sender geht. Neueste Version oben.
 
 Hardware und Grundlage der Firmware stammen von Der RC-Modellbauer (Ziege-One), siehe README.
 
@@ -77,7 +77,7 @@ Hardware und Grundlage der Firmware stammen von Der RC-Modellbauer (Ziege-One), 
 - Web-UI: Karte „MKan-Gruppen“, Lua: Ausgang-Quelle um MKan1/MKan2 erweitert.
 - NVS: neue Schlüssel `gadr0/1`, `gch0/1`, `gmod0/1` (Vorgabe: alle Gruppen aus).
 
-## V2
+## V2 (bis v2.08, Ordner entfernt, Release V2.08)
 
 ### v2.08 (RC_Common 1.3.0)
 - Fix: lange Lua-Auswahlfelder kommen vollständig an (Chunk-Fix). Ordner zeigen ihren Wert, Felder ohne Wirkung werden ausgeblendet.
