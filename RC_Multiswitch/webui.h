@@ -58,6 +58,8 @@ extern const char*   AP_IP_STR;
 extern uint8_t       wm_prop_value[8];   // NEU v0.14
 extern void          storageSave();
 extern void          nvsSave();
+extern uint8_t       g_sport_poll[2];    // v5.06: S.Port Poll-Bytes Sensor 1/2
+extern uint8_t       g_sport_src;        // v5.06: Index Zellen-Quelle
 extern void          nvsReset();
 extern bool          g_wifi_auto;          // NEU v2.00
 extern uint16_t      g_wifi_auto_timeout;  // NEU v2.00
@@ -456,6 +458,18 @@ main{max-width:560px;margin:0 auto;padding:20px 14px 60px}
       </div>
       <div class="row" id="row-portc-baud"><label>UART C Baud</label>
         <select id="sel-portc-baud" onchange="onPortChange()"></select>
+      </div>
+      <div id="sport-rows" style="display:none">
+      <div class="row"><label>LiPo Sensor 1</label>
+        <select id="sel-sport0" onchange="onSportChange()"></select>
+      </div>
+      <div class="row"><label>LiPo Sensor 2</label>
+        <select id="sel-sport1" onchange="onSportChange()"></select>
+      </div>
+      <div class="row"><label>LiPo Quelle</label>
+        <select id="sel-sport-src" onchange="onSportChange()"></select>
+      </div>
+      <span style="color:var(--sub);font-size:12px;display:block;margin-top:6px">FrSky FLVSS ab Werk: ID 2 (A1). Ein zweiter Sensor am selben Kabel braucht eine andere ID (z.&nbsp;B. ID 3). LiPo Quelle: Nummer der Zellspannungen im Sender (Sensor 1 und 2). Haben mehrere Module LiPo-Sensoren, jedem Modul eine eigene Quelle geben. Wirkt sofort.</span>
       </div>
       <span style="color:var(--yellow);font-size:12px;display:none;margin-top:6px" id="portc-dup">UART C ist aus: S.Port, GPS und Raw laufen nur auf einem Port.</span>
       <span style="color:var(--sub);font-size:12px;display:block;margin-top:6px">CRSF = Modulkette zum naechsten Modul. S.Port = FrSky LiPo-Sensoren (FLVSS/MLVSS), GPS = NMEA-Empfaenger, Raw = UART offen ohne Auswertung. Beim Wechsel der Rolle wird die passende Baudrate vorgeschlagen. Bei CRSF gehen Zellspannungen und GPS als Telemetrie an den Sender. Wirkt nach einem Neustart.</span>
@@ -998,6 +1012,10 @@ async function fetchConfig(){
   fillBaud($('sel-portb-baud'),d.portb_baud);
   fillBaud($('sel-portc-baud'),d.portc_baud);
   window._portRole=[d.portb_role,d.portc_role];
+  rcFillSportId($('sel-sport0'),d.sport_poll0);   // v5.06
+  rcFillSportId($('sel-sport1'),d.sport_poll1);
+  rcFillSelect($('sel-sport-src'),RC_SPORT_SRC,d.sport_src);
+  showSportRows();
   $('row-portc').style.display=d.has_portc?'':'none';
   $('row-portc-baud').style.display=d.has_portc?'':'none';
   $('portc-dup').style.display=d.portc_dup?'block':'none';
@@ -1086,6 +1104,7 @@ async function onPortChange(){
     if(window._portRole&&r[i]!==window._portRole[i]&&b&&r[i]!==4) fillBaud($(id),b);
   });
   window._portRole=r;
+  showSportRows();
   await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({portb_role:r[0],portc_role:r[1],
       portb_baud:parseInt($('sel-portb-baud').value),
@@ -1093,6 +1112,18 @@ async function onPortChange(){
   const h=$('port-hint');
   h.innerHTML='Gespeichert, wirkt nach Neustart. <a href="#" onclick="restartForPorts();return false">Jetzt neu starten</a>';
   h.style.color='var(--green)';
+}
+// v5.06: LiPo-Felder nur bei Rolle S.Port, Aenderung wirkt sofort
+function showSportRows(){
+  const r=[parseInt($('sel-portb').value),parseInt($('sel-portc').value)];
+  $('sport-rows').style.display=(r[0]===2||($('row-portc').style.display!=='none'&&r[1]===2))?'':'none';
+}
+async function onSportChange(){
+  await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({sport_poll0:parseInt($('sel-sport0').value),
+      sport_poll1:parseInt($('sel-sport1').value),
+      sport_src:parseInt($('sel-sport-src').value)})});
+  const h=$('port-hint'); h.textContent='LiPo-Einstellung gespeichert.'; h.style.color='var(--green)';
 }
 function restartForPorts(){
   api('/api/restart',{method:'POST'});
@@ -1236,7 +1267,8 @@ async function importConfigData(data){
       wifi_auto:s.wifi_auto, wifi_auto_timeout:s.wifi_auto_timeout,
       wifi_always_on:s.wifi_always_on,
       portb_role:s.portb_role, portc_role:s.portc_role,   // NEU v4.04
-      portb_baud:s.portb_baud, portc_baud:s.portc_baud    // v4.05
+      portb_baud:s.portb_baud, portc_baud:s.portc_baud,   // v4.05
+      sport_poll0:s.sport_poll0, sport_poll1:s.sport_poll1, sport_src:s.sport_src   // v5.06
     })});
   for(const o of (data.outputs||[])){
     if(o.ch===undefined) continue;
@@ -1542,6 +1574,9 @@ static void handleConfig() {
         j += "\"portc_role\":" + String(g_port_role[1]) + ",";
         j += "\"portb_baud\":" + String(g_port_baud[0]) + ",";   // v4.05
         j += "\"portc_baud\":" + String(g_port_baud[1]) + ",";
+        j += "\"sport_poll0\":" + String(g_sport_poll[0]) + ",";   // v5.06
+        j += "\"sport_poll1\":" + String(g_sport_poll[1]) + ",";
+        j += "\"sport_src\":" + String(g_sport_src) + ",";
 #if defined(UART_C_SERIAL)
         j += "\"has_portc\":true,";
 #else
@@ -1657,6 +1692,16 @@ static void handleConfig() {
       if (webJsonInt(body, baudKey[i], v) && v > 0 && uartBaudValid((uint32_t)v) && (uint32_t)v != g_port_baud[i]) {
         g_port_baud[i] = (uint32_t)v; changed = true;
       }
+    }
+
+    // v5.06: S.Port Poll-Bytes und Zellen-Quelle (wirken sofort)
+    const char* spKey[2] = {"sport_poll0", "sport_poll1"};
+    for (uint8_t i = 0; i < 2; i++) {
+      if (webJsonInt(body, spKey[i], v) && v >= 0 && v <= 255 && sportPollToIndex((uint8_t)v) < SPORT_ID_COUNT
+          && (uint8_t)v != g_sport_poll[i]) { g_sport_poll[i] = (uint8_t)v; changed = true; }
+    }
+    if (webJsonInt(body, "sport_src", v) && v >= 0 && v < SPORT_SRC_COUNT && (uint8_t)v != g_sport_src) {
+      g_sport_src = (uint8_t)v; changed = true;
     }
 
     String s;

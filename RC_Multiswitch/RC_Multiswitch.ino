@@ -70,7 +70,9 @@
 #include "src/RC_Common/config_backup.h"   // v4.06
 #include "src/RC_Common/funk_link.h"       // v5.01
 
-constexpr uint16_t Version = 505; // 5.05 - CRSF Parameter Version Number
+constexpr uint16_t Version = 506; // 5.06 - CRSF Parameter Version Number
+// v5.06: LiPo-Sensoren (S.Port): Physical ID je Sensor und Zellen-Quelle per
+//        Lua (UART B/C, Felder 35-37) und Web einstellbar (RC_Common 1.6.0).
 // v5.05: Lua: ein Ordner "Ausgaenge" mit Auswahl "Ausgang Nr" statt 8 Ordnern
 //        (wie Ordner "Sounds" in den Soundmodulen), Feld-IDs 1-34.
 // v5.01: Funk (ESP-NOW, RC_Common 1.5.0): RC-System 5 = Zentrale, 6 = Teilnehmer.
@@ -183,6 +185,11 @@ static constexpr uint8_t UART_PORT_COUNT = 1;
 #endif
 // Stand beim Booten (activeRole, duplicate, idle), gesetzt in setup()
 UartPort g_ports[2] = {};
+// v5.06: S.Port LiPo-Sensoren (RC_Common 1.6.0). Poll-Bytes der zwei
+// FLVSS (Physical ID) und Index der Zellen-Quelle (0 = Quelle 1+2). Wirken
+// sofort, sport_lipo liest sie live. NVS spid0/spid1/spsrc.
+uint8_t  g_sport_poll[2] = {SPORT_POLL_DEFAULT[0], SPORT_POLL_DEFAULT[1]};
+uint8_t  g_sport_src     = 0;
 
 // Neue Rolle: Baudrate auf den Protokollwert der Rolle setzen (Raw und
 // Aus behalten die bisherige)
@@ -338,6 +345,9 @@ static void nvsWriteNow() {
     }
     p.putBool("ledrgb", g_led_rgb);   // v4.10
     p.putUChar("board", g_board);     // v5.00
+    p.putUChar("spid0", g_sport_poll[0]);   // v5.06
+    p.putUChar("spid1", g_sport_poll[1]);
+    p.putUChar("spsrc", g_sport_src);
     funkConfigSave(p, g_funk);        // v5.01
     // v4.05: gemeinsame Schluessel aus RC_Common (settings_common.h)
     RcCommonSettings s;
@@ -400,6 +410,11 @@ static void nvsLoad() {
         snprintf(key, sizeof(key), "mo3_%d", i); mode3[i]          = p.getInt(key, 0);
     }
     g_led_rgb = p.getBool("ledrgb", STATUS_LED_RGB_DEFAULT);   // v4.10
+    for (int i = 0; i < 2; i++) {                              // v5.06
+        uint8_t b = p.getUChar(i ? "spid1" : "spid0", SPORT_POLL_DEFAULT[i]);
+        g_sport_poll[i] = sportPollToIndex(b) < SPORT_ID_COUNT ? b : SPORT_POLL_DEFAULT[i];
+    }
+    g_sport_src = sportSourceClamp(p.getUChar("spsrc", 0));
     funkConfigLoad(p, g_funk);                                 // v5.01
     // v4.05: gemeinsame Schluessel (RC_Common). Fehlen sie (erster Start
     // nach dem Update), werden die alten Schluessel einmalig uebernommen.
@@ -439,6 +454,8 @@ static void nvsReset() {
     g_wifi_always_on = true;                         // NEU v2.02
     for (int i = 0; i < 2; i++) { g_port_role[i] = UROLE_CRSF; g_port_baud[i] = uartRoleDefaultBaud(UROLE_CRSF); }  // v4.05
     g_led_rgb = STATUS_LED_RGB_DEFAULT;   // v4.10
+    g_sport_poll[0] = SPORT_POLL_DEFAULT[0]; g_sport_poll[1] = SPORT_POLL_DEFAULT[1];   // v5.06
+    g_sport_src = 0;
     g_funk = FunkConfig();                // v5.01
     // v5.00: g_board bleibt bei Werkseinstellungen erhalten (Hardware-Eigenschaft)
     nvsSave();
@@ -672,7 +689,8 @@ static void einkanalFunctionSBUSGroup(uint8_t g, uint16_t channel) {
 //      11 U8 Blink AN *10ms  12 U8 Blink AUS *10ms  13 Sel PWM Modus
 //      14 U8 PWM Festwert  15 Sel Test
 //   16: Folder "WLAN" {17 Auto-Failsafe, 18 Auto Timeout, 19 Dauerhaft an}
-//   20: Folder "UART B/C" {21 UART B, 22 UART C, 23 UART B Baud, 24 UART C Baud}
+//   20: Folder "UART B/C" {21 UART B, 22 UART C, 23 UART B Baud, 24 UART C Baud,
+//       35 LiPo Sensor 1, 36 LiPo Sensor 2, 37 LiPo Quelle (v5.06, nur bei S.Port)}
 //   27: Folder "Funk" {28 Betrieb, 29 Kennung, 30 Kanal, 31 Leistung,
 //       32 Kanaele alle, 33 Rueckkanal, 34 Info Verbindung}
 
@@ -770,7 +788,7 @@ static void luaViewFunkInfo(uint8_t, LuaView& v, char* buf) {
 // Argument die Ausgang- bzw. UART-Nummer. Schreiben ist auf min/max der
 // gerade gesendeten Ansicht begrenzt.
 static constexpr uint8_t OUTS_FI          = 5;    // v5.05: Ordner "Ausgaenge"
-static constexpr uint8_t CRSF_PARAM_COUNT = 34;
+static constexpr uint8_t CRSF_PARAM_COUNT = 37;   // v5.06: +3 LiPo (35-37)
 static LuaItem luaItems[CRSF_PARAM_COUNT + 1];
 static LuaMenu luaMenu(luaItems, CRSF_PARAM_COUNT + 1);
 
@@ -923,6 +941,19 @@ static void luaViewBaud(uint8_t i, LuaView& v, char*) {
 }
 static void luaHideAlways(uint8_t, LuaView& v, char*) { v.hidden = true; }   // Feld ohne Hardware
 static void    luaSetBaud(uint8_t i, uint8_t v) { g_port_baud[i] = uartBaudFromIndex(v); nvsSave(); }
+// v5.06: S.Port-Sensoren 35-37, wirken sofort; sichtbar, wenn ein Port S.Port ist
+static uint8_t luaGetSportId(uint8_t i)            { uint8_t x = sportPollToIndex(g_sport_poll[i]); return x < SPORT_ID_COUNT ? x : 1; }
+static void    luaSetSportId(uint8_t i, uint8_t v) { g_sport_poll[i] = sportPollFromIndex(v); nvsSave(); }
+static uint8_t luaGetSportSrc(uint8_t)             { return g_sport_src; }
+static void    luaSetSportSrc(uint8_t, uint8_t v)  { g_sport_src = sportSourceClamp(v); nvsSave(); }
+static void luaViewSport(uint8_t, LuaView& v, char*) {
+    bool on = false;
+    for (uint8_t i = 0; i < UART_PORT_COUNT; i++) if (g_port_role[i] == UROLE_SPORT) on = true;
+#if !defined(UART_B_SERIAL)
+    on = false;
+#endif
+    if (!on) v.hidden = true;
+}
 
 static void buildLuaMenu() {
     LuaMenu& m = luaMenu;
@@ -994,6 +1025,10 @@ static void buildLuaMenu() {
     m.select(32, 27, "Kanaele alle (Neustart)", FUNK_RATE_OPTIONS, luaGetFunk, luaSetFunk, 3)->view = luaViewFunkRate;
     m.select(33, 27, "Rueckkanal (Neustart)", "Aus;An", luaGetFunk, luaSetFunk, 4)->view = luaViewFunkBack;
     m.info(34, 27, "Verbindung", "")->view = luaViewFunkInfo;
+    // v5.06: S.Port LiPo-Sensoren (Ordner UART B/C)
+    m.select(35, 20, "LiPo Sensor 1", sportPollOptions(), luaGetSportId, luaSetSportId, 0)->view = luaViewSport;
+    m.select(36, 20, "LiPo Sensor 2", sportPollOptions(), luaGetSportId, luaSetSportId, 1)->view = luaViewSport;
+    m.select(37, 20, "LiPo Quelle", sportSourceOptions(), luaGetSportSrc, luaSetSportSrc)->view = luaViewSport;
     static_assert(OUTS_FI + 10 + 1 == 16, "Lua-Feldnummern nicht lueckenlos");
 }
 
@@ -1218,6 +1253,8 @@ void setup() {
 #if defined(UART_C_SERIAL)
     g_ports[1] = {"UART C", &UART_C_SERIAL, UART_C_RX, UART_C_TX, g_port_role[1], g_port_baud[1]};
 #endif
+    sportLipoUsePollIds(g_sport_poll);       // v5.06: Physical IDs aus Lua/Web
+    sportLipoUseSourceIndex(&g_sport_src);   // v5.06: Zellen-Quelle
     uartPortsBegin(g_ports, UART_PORT_COUNT, crsf, rcIsCrsf(RC_System_boot));
     buildLuaMenu();
 
