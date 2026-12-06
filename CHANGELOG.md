@@ -6,6 +6,9 @@ Hardware und Grundlage der Firmware stammen von Der RC-Modellbauer (Ziege-One), 
 
 ## RC_Multiswitch (Basis und TXRX, ab v5.00)
 
+### v5.06 (RC_Common 1.6.0)
+- Gleiche Firmware wie RC-Multiswitch-ESP32-C3/-S3 v5.06: LiPo-Sensoren (S.Port) mit einstellbarer Physical ID und Zellen-Quelle. Basis und TXRX haben keinen UART B/C, die neuen Lua-Felder 35–37 bleiben dort ausgeblendet. Sonst keine Änderung.
+
 ### v5.05 (RC_Common 1.5.2)
 - Lua-Menü kürzer: statt acht Ordnern „Ausgang 1“ bis „Ausgang 8“ gibt es einen Ordner „Ausgaenge“. Oben wählt „Ausgang Nr“ (1–8) den Ausgang, darunter stehen Name, Quelle, Nr, Blink, AN, AUS, PWM Modus, Festwert und Test für diesen Ausgang. 34 statt 95 Lua-Felder, das Menü lädt deutlich schneller.
 - Neue Feldnummern (Platine jetzt 26, Funk 27–34). Einstellungen bleiben erhalten, der Sender lädt das Menü nach dem Update neu. Web-UI unverändert.

@@ -17,6 +17,7 @@ PST.register('mock_multiswitch', function (variant, ctx) {
       portb_role: 1, portc_role: 1, portb_baud: 420000, portc_baud: 420000,
       board: 0, funk_id: 1, funk_ch: 1, funk_pwr: 20, funk_rate: 10, funk_back: true,
       led_rgb: true,
+      sport_poll0: 0xA1, sport_poll1: 0x22, sport_src: 0,   // v5.06
       out: names.map(function (nm, i) {
         return { name: nm, kanal: (K.Ausgang_Kanal || [])[i] != null ? K.Ausgang_Kanal[i] : i, pwm: 255, mode: 0,
           kanal2: 255, pwm2: 255, mode2: 0, kanal3: 255, pwm3: 255, mode3: 0, on: false, override: false, manual: false };
@@ -51,6 +52,7 @@ PST.register('mock_multiswitch', function (variant, ctx) {
     j.has_portc = hasC; j.portc_dup = false; j.has_portb = hasB;
     j.board = c.board; j.board_select = variant === 'esp32';
     j.board_info = { name: boardName(), chip: K.BOARD_CHIP || chip, rx: K.UART_A_RX, tx: K.UART_A_TX, out: pins(), led: K.BOARD_LED_TEXT || '', wifi: K.BOARD_WIFI_TEXT || '' };
+    j.sport_poll0 = c.sport_poll0; j.sport_poll1 = c.sport_poll1; j.sport_src = c.sport_src;   // v5.06
     j.funk_id = c.funk_id; j.funk_ch = c.funk_ch; j.funk_pwr = c.funk_pwr; j.funk_rate = c.funk_rate; j.funk_back = c.funk_back;
     return j;
   }
@@ -85,7 +87,8 @@ PST.register('mock_multiswitch', function (variant, ctx) {
     return o;
   }
   var NUMKEYS = ['rc_system', 'crsf_channel', 'einkanal_mode', 'modul_adress', 'ek_gadr0', 'ek_gadr1', 'sbus_gch0', 'sbus_gch1', 'sbus_gmode0', 'sbus_gmode1',
-    'wifi_auto_timeout', 'portb_role', 'portc_role', 'portb_baud', 'portc_baud', 'board', 'funk_id', 'funk_ch', 'funk_pwr', 'funk_rate'];
+    'wifi_auto_timeout', 'portb_role', 'portc_role', 'portb_baud', 'portc_baud', 'board', 'funk_id', 'funk_ch', 'funk_pwr', 'funk_rate',
+    'sport_poll0', 'sport_poll1', 'sport_src'];
   function handle(m, path, q, b) {
     var r = common.handle(m, path, q, b); if (r) return r;
     if (path === '/api/status') return PST.json(withSample('GET /api/status', status()));
@@ -122,6 +125,9 @@ PST.register('mock_multiswitch', function (variant, ctx) {
   var funkCfg = { get id() { return c.funk_id; }, set id(v) { c.funk_id = v; }, get ch() { return c.funk_ch; }, set ch(v) { c.funk_ch = v; },
     get pwr() { return c.funk_pwr; }, set pwr(v) { c.funk_pwr = v; }, get rate() { return c.funk_rate; }, set rate(v) { c.funk_rate = v; },
     get back() { return c.funk_back; }, set back(v) { c.funk_back = v; } };
+  // v5.06: Poll-Bytes der Physical IDs 1..28 (RC_Common uart_roles.cpp)
+  var SP_POLL = [0x00, 0xA1, 0x22, 0x83, 0xE4, 0x45, 0xC6, 0x67, 0x48, 0xE9, 0x6A, 0xCB, 0xAC, 0x0D,
+    0x8E, 0x2F, 0xD0, 0x71, 0xF2, 0x53, 0x34, 0x95, 0x16, 0xB7, 0x98, 0x39, 0xBA, 0x1B];
   var lua = PST.mergeLua({
     get: {
       luaGetAddr: function () { return c.modul_adress; }, luaGetCrsfCh: function () { return c.crsf_channel === 999 ? 0 : c.crsf_channel; },
@@ -140,6 +146,8 @@ PST.register('mock_multiswitch', function (variant, ctx) {
       luaGetWifiAuto: function () { return c.wifi_auto ? 1 : 0; }, luaGetWifiTo: function () { return c.wifi_auto_timeout; },
       luaGetWifiAlways: function () { return c.wifi_always_on ? 1 : 0; },
       luaGetRole: function (i) { return i ? c.portc_role : c.portb_role; },
+      luaGetSportId: function (i) { var x = SP_POLL.indexOf(i ? c.sport_poll1 : c.sport_poll0); return x < 0 ? 1 : x; },
+      luaGetSportSrc: function () { return c.sport_src; },
       luaGetBaud: function (i) { var b = i ? c.portc_baud : c.portb_baud; var L = [1, 9600, 19200, 38400, 57600, 115200, 230400, 420000]; return Math.max(0, L.indexOf(b)); }
     },
     set: {
@@ -163,6 +171,8 @@ PST.register('mock_multiswitch', function (variant, ctx) {
       luaSetWifiAuto: function (a, v) { c.wifi_auto = !!v; }, luaSetWifiTo: function (a, v) { c.wifi_auto_timeout = v; },
       luaSetWifiAlways: function (a, v) { c.wifi_always_on = !!v; },
       luaSetRole: function (i, v) { if (i) c.portc_role = v; else c.portb_role = v; },
+      luaSetSportId: function (i, v) { var b = SP_POLL[v] != null ? SP_POLL[v] : 0xA1; if (i) c.sport_poll1 = b; else c.sport_poll0 = b; },
+      luaSetSportSrc: function (a, v) { c.sport_src = v; },
       luaSetBaud: function (i, v) { var L = [1, 9600, 19200, 38400, 57600, 115200, 230400, 420000]; if (i) c.portc_baud = L[v]; else c.portb_baud = L[v]; }
     },
     views: {
@@ -178,7 +188,8 @@ PST.register('mock_multiswitch', function (variant, ctx) {
       luaViewPwmModus: function (it, v) { if (boot.rc < 4) { v.type = 'info'; v.text = 'Festwert (SBUS)'; } },
       luaViewSelPwm: function (it, v) { var p = c.out[outSel].pwm; if (p >= 200 && p <= 207) { v.min = v.max = v.value; v.hidden = true; } },
       luaShowUartFolder: function (it, v) { var R = ['Aus', 'CRSF', 'S.Port', 'GPS', 'Raw']; v.name = hasC ? 'UART B/C (' + R[c.portb_role] + ', ' + R[c.portc_role] + ')' : 'UART B (' + R[c.portb_role] + ')'; },
-      luaViewBaud: function (it, v) { if (!(it.arg ? c.portc_role : c.portb_role)) v.hidden = true; }
+      luaViewBaud: function (it, v) { if (!(it.arg ? c.portc_role : c.portb_role)) v.hidden = true; },
+      luaViewSport: function (it, v) { if (!hasB || !(c.portb_role === 2 || (hasC && c.portc_role === 2))) v.hidden = true; }
     }
   }, PST.funkLua(funkCfg, function () { return c.rc_system >= 5 ? c.rc_system - 4 : 0; }, function (v) { c.rc_system = 4 + Math.min(v, 2); }));
   return {
