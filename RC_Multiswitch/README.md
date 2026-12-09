@@ -63,3 +63,5 @@ Module ohne Kabel zum Empfänger bekommen CRSF per Funk (ESP-NOW). Das Modul am 
 ## Web-Interface
 
 IP `192.168.1.1`, SSID `MultiSwitch`, Passwort `123456789` (Werkseinstellung).
+
+Werkseinstellung (ab v5.07): Reiter WiFi, Karte „Werkseinstellungen“, oder Lua-Ordner „Werkseinstellung“. Löscht alle Einstellungen, die Platine und die Flash-Backups bleiben. Vorher entsteht eine Rückhol-Kopie, „Letzten Reset rückgängig“ holt sie zurück.
