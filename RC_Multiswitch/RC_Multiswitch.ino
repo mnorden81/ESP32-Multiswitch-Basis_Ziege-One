@@ -69,8 +69,13 @@
 #include "src/RC_Common/web_common.h"
 #include "src/RC_Common/config_backup.h"   // v4.06
 #include "src/RC_Common/funk_link.h"       // v5.01
+#include "src/RC_Common/factory_reset.h"   // v5.07
 
-constexpr uint16_t Version = 506; // 5.06 - CRSF Parameter Version Number
+constexpr uint16_t Version = 507; // 5.07 - CRSF Parameter Version Number
+// v5.07: Werkseinstellung fuer alle Module (RC_Common 1.7.0): Web-Karte mit
+//        Rueckhol-Kopie, Lua-Ordner "Werkseinstellung" (38-41), BOOT-Taste
+//        im Betrieb 10-15 s halten. BOOT schaltet das WLAN jetzt beim
+//        Loslassen nach 2-5 s um (vorher schon waehrend des Haltens).
 // v5.06: LiPo-Sensoren (S.Port): Physical ID je Sensor und Zellen-Quelle per
 //        Lua (UART B/C, Felder 35-37) und Web einstellbar (RC_Common 1.6.0).
 // v5.05: Lua: ein Ordner "Ausgaenge" mit Auswahl "Ausgang Nr" statt 8 Ordnern
@@ -434,7 +439,10 @@ static void nvsLoad() {
     }
 }
 
-static void nvsReset() {
+// Werte der Werkseinstellung. v5.07: der Reset selbst loescht den NVS
+// (factory_reset.h); nvsLoad() liefert dann dieselben Werte. Der Pruefstand
+// liest sie hier (config.json api_init).
+void nvsReset() {
     RC_System = 4; CRSF_Channel = 4; einkanal_mode = 0; modul_adress = 0;
     for (int g = 0; g < MULTISW_NUM_GROUPS; g++) {
         EK_Gruppen_Adresse[g] = 255; SBUS_Gruppen_Channel[g] = 999; SBUS_Gruppen_Mode[g] = 0;
@@ -463,6 +471,11 @@ static void nvsReset() {
 }
 
 void storageSave() { nvsFlushPending(); }
+
+// v5.07: Werkseinstellung (RC_Common factory_reset.h). Die Platine bleibt.
+static const char* const FACTORY_NS[]   = {"msw"};
+static const char* const FACTORY_KEEP[] = {"board"};
+static const RcFactoryConfig FACTORY_CFG = {FACTORY_NS, 1, FACTORY_KEEP, 1, "MultiSwitch", false, nullptr};
 
 // ======== Status-LED ============================================
 // v4.10: Farben und Muster aus RC_Common 1.4.0, gleiches Schema in allen
@@ -496,6 +509,20 @@ static void updateLed() {
     bool dup = g_ledConfigError || funk.dupAddr();
     in.configError = dup || funk.conflict();
     statusLed.update(statusLedMode(in, now), now, dup, webui_isApActive());
+}
+
+#if !defined(WIFI_BOOT_PIN)
+static FactoryButton bootBtn;   // v5.07, siehe bootButtonCheck()
+#endif
+// v5.07: waehrend die BOOT-Taste gehalten wird, zeigt die LED die Phase
+// (blau = WLAN, rot blinkend = weiter halten, rot = jetzt loslassen = Reset)
+static void showLed() {
+#if !defined(WIFI_BOOT_PIN)
+    unsigned long now = millis();
+    uint8_t r, g, b;
+    if (factoryButtonLook(bootBtn.phase(now), now, true, r, g, b)) { statusLed.writeRgb(r, g, b); return; }
+#endif
+    updateLed();
 }
 
 // ======== CRSF-Failsafe =========================================
@@ -788,7 +815,7 @@ static void luaViewFunkInfo(uint8_t, LuaView& v, char* buf) {
 // Argument die Ausgang- bzw. UART-Nummer. Schreiben ist auf min/max der
 // gerade gesendeten Ansicht begrenzt.
 static constexpr uint8_t OUTS_FI          = 5;    // v5.05: Ordner "Ausgaenge"
-static constexpr uint8_t CRSF_PARAM_COUNT = 37;   // v5.06: +3 LiPo (35-37)
+static constexpr uint8_t CRSF_PARAM_COUNT = 41;   // v5.06: +3 LiPo (35-37), v5.07: Werkseinstellung (38-41)
 static LuaItem luaItems[CRSF_PARAM_COUNT + 1];
 static LuaMenu luaMenu(luaItems, CRSF_PARAM_COUNT + 1);
 
@@ -1029,7 +1056,10 @@ static void buildLuaMenu() {
     m.select(35, 20, "LiPo Sensor 1", sportPollOptions(), luaGetSportId, luaSetSportId, 0)->view = luaViewSport;
     m.select(36, 20, "LiPo Sensor 2", sportPollOptions(), luaGetSportId, luaSetSportId, 1)->view = luaViewSport;
     m.select(37, 20, "LiPo Quelle", sportSourceOptions(), luaGetSportSrc, luaSetSportSrc)->view = luaViewSport;
+    // v5.07: Ordner "Werkseinstellung" (RC_Common factory_reset.h, 4 IDs)
+    factoryLuaAdd(m, 38);
     static_assert(OUTS_FI + 10 + 1 == 16, "Lua-Feldnummern nicht lueckenlos");
+    static_assert(38 + 3 == CRSF_PARAM_COUNT, "Lua-Feldnummern nicht lueckenlos");
 }
 
 // ======== Webinterface ==========================================
@@ -1060,33 +1090,28 @@ static void wifiFailsafeCheck() {
 }
 
 // ======== BOOT-Taster (NEU v4.01) ===============================
-// Langer Druck (>= 2 s, bis v4.09 3 s) schaltet den WLAN-AP um, wirkt sofort und ohne
-// nvsSave() - wie der Sofort-Schalter in der Web-UI. Der Taster ist ein
-// Strapping-Pin (beim Reset gedrueckt = Download-Modus). Deshalb wird er
-// erst ausgewertet, nachdem er nach dem Booten einmal losgelassen war.
-static constexpr unsigned long BOOT_LONG_PRESS_MS = 2000;   // v4.10: 2 s wie beim Router
+// v5.07 (RC_Common FactoryButton): es zaehlt das Loslassen. Nach 2-5 s
+// schaltet es den WLAN-AP um (sofort, ohne nvsSave() - wie der Sofort-
+// Schalter in der Web-UI), nach 10-15 s setzt es auf Werkseinstellung
+// zurueck, ueber 15 s passiert nichts. Der Taster ist ein Strapping-Pin
+// (beim Reset gedrueckt = Download-Modus), deshalb zaehlt er erst, nachdem
+// er nach dem Booten einmal losgelassen war.
 static void bootButtonCheck() {
 #if defined(WIFI_BOOT_PIN)
     return;   // v5.00: Basis/TXRX ohne BOOT-Taster (D1 Mini hat nur Reset)
 #else
-    static bool          armed   = false;
-    static bool          pressed = false;
-    static bool          fired   = false;
-    static unsigned long downMs  = 0;
-
-    bool down = (digitalRead(BOOT_BTN_PIN) == LOW);
-    if (!armed) { if (!down) armed = true; return; }
-    if (!down) { pressed = false; return; }
-    unsigned long now = millis();
-    if (!pressed) { pressed = true; fired = false; downMs = now; return; }
-    if (fired || now - downMs < BOOT_LONG_PRESS_MS) return;
-    fired = true;   // nur einmal je Druck
-    if (webui_isApActive()) {
-        Serial.println("BOOT-Taster: WLAN-AP aus");
-        webui_disableAP();
-    } else {
-        Serial.println("BOOT-Taster: WLAN-AP ein");
-        webui_enableAP();
+    uint8_t ev = bootBtn.update(digitalRead(BOOT_BTN_PIN) == LOW, millis());
+    if (ev == FBTN_EV_WIFI) {
+        if (webui_isApActive()) {
+            Serial.println("BOOT-Taster: WLAN-AP aus");
+            webui_disableAP();
+        } else {
+            Serial.println("BOOT-Taster: WLAN-AP ein");
+            webui_enableAP();
+        }
+    } else if (ev == FBTN_EV_RESET) {
+        Serial.println("BOOT-Taster: Werkseinstellung");
+        rcFactoryRequest(RC_FACTORY_RESET);
     }
 #endif
 }
@@ -1211,6 +1236,7 @@ static void Output(uint16_t d) {
 void setup() {
     Serial.begin(115200);
     nvsLoad();
+    rcFactoryBegin(FACTORY_CFG);   // v5.07
 
     RC_System_boot = RC_System;
     // v5.00: Ausgangspins der gewaehlten Platine
@@ -1289,6 +1315,7 @@ void setup() {
 // ======== Loop ==================================================
 void loop() {
 
+    rcFactoryLoop();     // v5.07: Werkseinstellung/Rueckholen, startet danach neu
     nvsProcessPending();
     wifiFailsafeCheck(); // NEU v2.00 - unbedingt am Loop-Anfang, damit auch der SBUS-Failsafe-Fruehausstieg unten ihn nicht ueberspringt
     bootButtonCheck();   // NEU v4.01 - aus demselben Grund am Loop-Anfang
@@ -1365,7 +1392,7 @@ void loop() {
 
             if (sbus_data.failsafe) {
                 BUS_OK = false;
-                updateLed();
+                showLed();
                 webui_handle();
                 return;
             }
@@ -1388,6 +1415,6 @@ void loop() {
     }
 
     Output(Data);
-    updateLed();
+    showLed();
     webui_handle();
 }

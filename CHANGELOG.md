@@ -6,6 +6,11 @@ Hardware und Grundlage der Firmware stammen von Der RC-Modellbauer (Ziege-One), 
 
 ## RC_Multiswitch (Basis und TXRX, ab v5.00)
 
+### v5.07 (RC_Common 1.7.0)
+- Gleiche Firmware wie RC-Multiswitch-ESP32-C3/-S3 v5.07: Werkseinstellung neu, gleich in allen Modulen. Löscht alle Einstellungen und startet neu, die Platine (Basis/TXRX) und die Flash-Backups bleiben. Vorher entsteht eine Rückhol-Kopie, „Letzten Reset rückgängig“ holt sie zurück.
+- Web-UI Reiter WiFi, Karte „Werkseinstellungen“ (Rückfrage im Fenster), Lua-Ordner „Werkseinstellung“ (Felder 38–41: „Zuruecksetzen“ erst „Sicher?“, dann innerhalb von 10 s „JA, jetzt“). Basis und TXRX haben keinen BOOT-Taster, der Reset per BOOT-Taste gilt nur für C3/S3.
+- Noch nicht auf Hardware getestet.
+
 ### v5.06 (RC_Common 1.6.0)
 - Gleiche Firmware wie RC-Multiswitch-ESP32-C3/-S3 v5.06: LiPo-Sensoren (S.Port) mit einstellbarer Physical ID und Zellen-Quelle. Basis und TXRX haben keinen UART B/C, die neuen Lua-Felder 35–37 bleiben dort ausgeblendet. Sonst keine Änderung.
 

@@ -16,6 +16,8 @@
           "src/RC_Common/rc_common.h",
           "src/RC_Common/uart_roles.h",
           "src/RC_Common/funk_link.h",
+          "src/RC_Common/factory_reset.h",
+          "src/RC_Common/factory_reset.cpp",
           "board_config.h",
           "RC_Multiswitch.ino"
         ],

@@ -579,7 +579,7 @@ main{max-width:560px;margin:0 auto;padding:20px 14px 60px}
     </div>
     <div class="card">
       <div class="card-title">Werkseinstellungen</div>
-      <button class="btn btn-danger" onclick="if(confirm('Alles zurücksetzen?'))doReset()">Zurücksetzen</button>
+      <div id="rc-factory"></div>
     </div>
   </div>
 
@@ -605,6 +605,12 @@ main{max-width:560px;margin:0 auto;padding:20px 14px 60px}
 </main>
 
 <script src="/rc_common.js"></script>
+<script>
+// v5.07: Werkseinstellung (RC_Common 1.7.0, factory_reset.h)
+rcFactoryCard(document.getElementById('rc-factory'),{btn:'btn btn-danger',btn2:'btn btn-ghost',
+  items:['Ausgänge: Kanal, Modus, PWM, Namen','Adresse, Gruppen, RC-System','UART B/C, LiPo-Sensoren','WLAN-Name, Passwort, Gerätename','Funk-Kopplung, LED-Farbfolge'],
+  keep:'Platine, Flash-Backups'});
+</script>
 <script>
 let state={},curOut=-1,pollTimer=null;
 const $ = id => document.getElementById(id);
@@ -1161,13 +1167,6 @@ async function saveWifi(){
     if(--s<0){clearInterval(t);window.location.href='http://'+ip;}
   },1000);
   alert('WiFi gespeichert. Verbinde in 5s mit '+ip+'…');
-}
-async function doReset(){
-  await api('/api/reset',{method:'POST'});
-  api('/api/restart',{method:'POST'});
-  let s=5;
-  const t=setInterval(()=>{ if(--s<0){clearInterval(t);window.location.reload();} },1000);
-  alert('Zurückgesetzt. Neustart in 5s…');
 }
 
 // ─── WLAN jetzt (NEU v2.00) ────────────────────────────────────────────
@@ -1880,14 +1879,6 @@ static void handleRestart() {
 }
 
 // ============================================================
-//  API: /api/reset
-// ============================================================
-static void handleReset() {
-    nvsReset();
-    sendOk();
-}
-
-// ============================================================
 //  API: /api/save  (NEU v2.00)
 // ============================================================
 // Schreibt die Konfiguration sofort auf Flash, OHNE neu zu starten - anders
@@ -1983,7 +1974,6 @@ void webui_init() {
     webServer.on("/api/config",  HTTP_POST, handleConfig);
     webServer.on("/api/switch",  HTTP_POST, handleSwitch);
     webServer.on("/api/output",  HTTP_POST, handleOutput);
-    webServer.on("/api/reset",   HTTP_POST, handleReset);
     webServer.on("/api/restart", HTTP_POST, handleRestart);
     webServer.on("/api/save",    HTTP_POST, handleSave);
     webServer.on("/api/wifi",    HTTP_POST, handleWifi);
@@ -1993,6 +1983,8 @@ void webui_init() {
     cfgBackupRegister(webServer);
     // v5.01: /api/funk, /api/funk/reset (RC_Common funk_link)
     funk.registerWeb(webServer);
+    // v5.07: /api/factory, /api/factory/reset, /api/factory/undo (RC_Common)
+    rcFactoryRegister(webServer);
     // WebServer.begin() bewusst unabhaengig vom AP-Status: der Server lauscht
     // so schon, sobald der AP spaeter per Auto-Failsafe/manuell aktiviert wird
     // (kein erneutes .begin() noetig).

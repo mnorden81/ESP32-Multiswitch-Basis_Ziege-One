@@ -75,7 +75,7 @@
   #define STATUS_LED_WS2812 0
   #define STATUS_LED_RGB_DEFAULT false
   #define BOARD_LED_TEXT  "keine (IO8 ist UART B RX)"
-  #define BOARD_WIFI_TEXT "BOOT-Taster 2 s oder Dauerhaft an"
+  #define BOARD_WIFI_TEXT "BOOT-Taster 2-5 s halten oder Dauerhaft an"
 
 #elif defined(BOARD_S3)
   #define BOARD_CHIP "ESP32-S3"
@@ -104,7 +104,7 @@
   // Vorgabe fuer Lua "LED Farbfolge" (NVS "ledrgb")
   #define STATUS_LED_RGB_DEFAULT true
   #define BOARD_LED_TEXT  "WS2812 GPIO 21"
-  #define BOARD_WIFI_TEXT "BOOT-Taster 2 s oder Dauerhaft an"
+  #define BOARD_WIFI_TEXT "BOOT-Taster 2-5 s halten oder Dauerhaft an"
 
 #elif defined(BOARD_ESP32)
   // v5.00: klassischer ESP32, Platinen aus ESP32-Multiswitch-Basis_Ziege-One
