@@ -1,4 +1,4 @@
-# RC-Multiswitch v5.05 (Platinen Basis und TXRX)
+# RC-Multiswitch v5.07 (Platinen Basis und TXRX)
 
 Ab v5.00 gibt es eine gemeinsame Firmware für alle Multiswitch-Platinen: die beiden Platinen dieses Repos (klassischer ESP32) sowie RC-Multiswitch C3 und S3. Der Sketch ist in allen drei Repos identisch (`FIRMWARE.sha256`, von der CI geprüft). Er ersetzt V2 (v2.08) sowie V3 und TXRX (v3.17).
 
