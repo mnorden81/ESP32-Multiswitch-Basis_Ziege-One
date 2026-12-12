@@ -16,6 +16,7 @@
           "src/RC_Common/rc_common.h",
           "src/RC_Common/uart_roles.h",
           "src/RC_Common/leak_sensor.h",
+          "src/RC_Common/leak_sensor.cpp",
           "src/RC_Common/funk_link.h",
           "src/RC_Common/factory_reset.h",
           "src/RC_Common/factory_reset.cpp",

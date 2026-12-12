@@ -472,22 +472,7 @@ main{max-width:560px;margin:0 auto;padding:20px 14px 60px}
       </div>
       <span style="color:var(--sub);font-size:12px;display:block;margin-top:6px">FrSky FLVSS ab Werk: ID 2 (A1). Ein zweiter Sensor am selben Kabel braucht eine andere ID (z.&nbsp;B. ID 3). LiPo Quelle: Nummer der Zellspannungen im Sender (Sensor 1 und 2). Haben mehrere Module LiPo-Sensoren, jedem Modul eine eigene Quelle geben. Wirkt sofort.</span>
       </div>
-      <div id="leak-rows" style="display:none">
-      <div class="row"><label>Leck Versorgung</label>
-        <select id="sel-leak-mode" onchange="onLeakChange()"><option value="0">Ohne VCC (interner Pull-up)</option><option value="1">TX als VCC</option></select>
-      </div>
-      <div class="row"><label>Leck Alarm nach (s)</label>
-        <select id="sel-leak-sec" onchange="onLeakChange()"></select>
-      </div>
-      <div class="row"><label>Leck Telemetrie ID</label>
-        <select id="sel-leak-tid" onchange="onLeakChange()"></select>
-      </div>
-      <div class="row"><label>Leck Schwelle</label>
-        <select id="sel-leak-thr" onchange="onLeakChange()"><option value="0">Digital</option><option value="1">1,0 V</option><option value="2">1,5 V</option><option value="3">2,0 V</option><option value="4">2,5 V</option><option value="5">3,0 V</option></select></div>
-      <div class="row"><label>Leck Status</label><span id="leak-state">-</span></div>
-      <div class="row"><label>Alarm testen</label><button class="btn" onclick="leakTest()">10 s</button></div>
-      <span style="color:var(--sub);font-size:12px;display:block;margin-top:6px">Wasserfühler (z.&nbsp;B. Grove Water Sensor) an RX und GND, +5V des Ports frei lassen. Ohne VCC: Fühler-VCC frei, der ESP misst mit seinem internen Pull-up. TX als VCC: Fühler-VCC an TX (empfindlicher). Schwelle: nass, wenn die Spannung darunter liegt (nur UART C, RX = GPIO1 mit ADC; sonst und bei „Digital“ entscheidet der Logikpegel). Gemessen wird 1× pro Sekunde, danach ist der Fühler spannungslos. Telemetrie als Temperatur-Sensor: Wert 1 = Alarm (0/100), Wert 2 = gerade nass (0/100). Wirkt sofort, die Rolle nach einem Neustart.</span>
-      </div>
+      <div id="leak-rows" style="display:none"></div><!-- v5.08: Leckagesensor, Zeilen aus rc_common.js (rcLeakRows) -->
       <span style="color:var(--yellow);font-size:12px;display:none;margin-top:6px" id="portc-dup">UART C ist aus: S.Port, GPS und Raw laufen nur auf einem Port.</span>
       <span style="color:var(--sub);font-size:12px;display:block;margin-top:6px">CRSF = Modulkette zum naechsten Modul. S.Port = FrSky LiPo-Sensoren (FLVSS/MLVSS), GPS = NMEA-Empfaenger, Raw = UART offen ohne Auswertung. Beim Wechsel der Rolle wird die passende Baudrate vorgeschlagen. Bei CRSF gehen Zellspannungen und GPS als Telemetrie an den Sender. Wirkt nach einem Neustart.</span>
       <span style="font-size:12px;display:block;margin-top:6px" id="port-hint"></span>
@@ -628,58 +613,6 @@ rcFactoryCard(document.getElementById('rc-factory'),{btn:'btn btn-danger',btn2:'
   items:['Ausgänge: Kanal, Modus, PWM, Namen','Adresse, Gruppen, RC-System','UART B/C, LiPo-Sensoren','WLAN-Name, Passwort, Gerätename','Funk-Kopplung, LED-Farbfolge'],
   keep:'Platine, Flash-Backups'});
 </script>
-<div id="ota-lock" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.75);color:#fff;align-items:center;justify-content:center;text-align:center;padding:20px">
-  <div style="max-width:420px">
-    <div style="font-size:20px;font-weight:bold;margin-bottom:10px">Firmware-Update läuft</div>
-    <div id="ota-lock-text" style="margin-bottom:14px">Bitte warten und nichts anklicken.</div>
-    <button class="btn" id="ota-lock-btn" style="display:none" onclick="window.location.reload()">Seite neu laden</button>
-  </div>
-</div>
-<script>
-// v5.10: Firmware-Update per WLAN abschirmen, wie im Multiswitch-Sound (v1.19).
-// Waehrend des Uploads laeuft nur die Datei an /api/otaupdate; alle anderen
-// Anfragen der Seite (Statusabfragen, Klicks) werden gar nicht erst gesendet,
-// weil der Webserver des Moduls waehrenddessen nichts anderes beantworten kann.
-var otaBusy=false;
-(function(){
-  var f=window.fetch;
-  window.fetch=function(u,o){ return otaBusy?Promise.reject(new Error('ota')):f.apply(this,arguments); };
-  var op=XMLHttpRequest.prototype.open, sd=XMLHttpRequest.prototype.send;
-  XMLHttpRequest.prototype.open=function(m,u){ this._otaOk=String(u).indexOf('/api/otaupdate')>=0; return op.apply(this,arguments); };
-  XMLHttpRequest.prototype.send=function(){ if(otaBusy&&!this._otaOk){ var x=this; setTimeout(function(){ if(x.onerror)x.onerror(); },0); return; } return sd.apply(this,arguments); };
-})();
-function otaLock(on,text,showBtn){
-  const el=document.getElementById('ota-lock');
-  el.style.display=on?'flex':'none';
-  if(text) document.getElementById('ota-lock-text').textContent=text;
-  document.getElementById('ota-lock-btn').style.display=showBtn?'':'none';
-}
-// App-Bereich (ota_0/ota_1) beim Standard-Partitionsschema (4 MB): 0x140000
-const OTA_MAX_BYTES=0x140000;
-function otaFileCheck(file){
-  if(!file) return false;
-  if(/merged/i.test(file.name)||file.size>OTA_MAX_BYTES){
-    alert('Diese Datei ist das Komplett-Image ('+(file.size/1048576).toFixed(2)+' MB). Für das Update per WLAN bitte die Firmware-Datei nehmen: <chip>-app.bin (Web-Flasher/Release) bzw. RC_Multiswitch.ino.bin.');
-    return false;
-  }
-  return true;
-}
-function otaPrepare(){
-  otaBusy=true;
-  otaLock(true,'Bitte warten und nichts anklicken.',false);
-  // Falls die Verbindung abreisst (Modul startet neu), Seite nach 2 Minuten neu anbieten
-  setTimeout(function(){ if(otaBusy) otaLock(true,'Keine Antwort mehr. Neu mit dem WLAN des Moduls verbinden und die Seite neu laden.',true); },120000);
-}
-function otaFinished(ok){
-  if(ok){
-    otaLock(true,'Update erfolgreich. Das Modul startet neu, die Seite lädt in 15 Sekunden neu.',true);
-    setTimeout(function(){ window.location.reload(); },15000);
-    return;
-  }
-  otaBusy=false;
-  otaLock(false);
-}
-</script>
 <script>
 let state={},curOut=-1,pollTimer=null;
 const $ = id => document.getElementById(id);
@@ -696,19 +629,6 @@ function showTab(t){
   if(t==='funk') startFunkPoll(); else stopFunkPoll();
   if(t==='overview'||t==='outputs'||t==='wifi') fetchStatus();
   if(t==='rc'||t==='wifi') fetchConfig();
-  if(t==='rc') startLeakPoll(); else stopLeakPoll();   // v5.09
-}
-// v5.09: Leck-Status auch im RC-Reiter jede Sekunde
-let leakTimer=null;
-function startLeakPoll(){stopLeakPoll();leakTimer=setInterval(pollLeak,1000);pollLeak();}
-function stopLeakPoll(){if(leakTimer)clearInterval(leakTimer);leakTimer=null;}
-async function pollLeak(){
-  if(!$('leak-rows')||$('leak-rows').style.display==='none')return;
-  const d=await api('/api/status');
-  if(!d||!d.ports)return;
-  const l=d.ports.leak;
-  $('leak-state').textContent=l?(l.state+(l.mv>=0?` (${l.mv} mV)`:'')):'aus - Neustart noetig';
-  $('leak-state').style.color=(l&&l.alarm)?'#c00':'';
 }
 
 async function api(path,opts={}){
@@ -1104,11 +1024,12 @@ async function fetchConfig(){
   rcFillSportId($('sel-sport1'),d.sport_poll1);
   rcFillSelect($('sel-sport-src'),RC_SPORT_SRC,d.sport_src);
   showSportRows();
-  if(d.leak_mode!==undefined){   // v5.08
-    let o='';for(let i=1;i<=30;i++)o+=`<option value="${i}">${i}</option>`;$('sel-leak-sec').innerHTML=o;
-    o='';for(let i=0;i<=31;i++)o+=`<option value="${i}">${i}</option>`;$('sel-leak-tid').innerHTML=o;
-    $('sel-leak-mode').value=d.leak_mode;$('sel-leak-sec').value=d.leak_sec;$('sel-leak-tid').value=d.leak_tid;if(d.leak_thr!==undefined)$('sel-leak-thr').value=d.leak_thr;
+  // v5.08: Leckagesensor (RC_Common rcLeak*), Status jede Sekunde im RC-Reiter
+  if(!$('leak-rows')._leak){
+    rcLeakRows($('leak-rows'),{post:onLeakChange});
+    rcLeakPoll($('leak-rows'),'/api/status',st=>st.ports&&st.ports.leak);
   }
+  rcLeakFill($('leak-rows'),d);
   $('row-portc').style.display=d.has_portc?'':'none';
   $('row-portc-baud').style.display=d.has_portc?'':'none';
   $('portc-dup').style.display=d.portc_dup?'block':'none';
@@ -1212,15 +1133,9 @@ function showSportRows(){
   $('sport-rows').style.display=(r[0]===2||($('row-portc').style.display!=='none'&&r[1]===2))?'':'none';
   $('leak-rows').style.display=(r[0]===5||($('row-portc').style.display!=='none'&&r[1]===5))?'':'none';   // v5.08
 }
-async function onLeakChange(){
-  await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({leak_mode:parseInt($('sel-leak-mode').value),leak_sec:parseInt($('sel-leak-sec').value),
-      leak_tid:parseInt($('sel-leak-tid').value),leak_thr:parseInt($('sel-leak-thr').value)})});
-  const h=$('port-hint'); h.textContent='Leckagesensor gespeichert.'; h.style.color='var(--green)';
-}
-async function leakTest(){
-  await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({leak_test:1})});
-  const h=$('port-hint'); h.textContent='Test-Alarm 10 s: Telemetrie meldet Alarm.'; h.style.color='var(--green)';
+async function onLeakChange(o){   // v5.08
+  await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});
+  const h=$('port-hint'); h.textContent=o.leak_test?'Test-Alarm 10 s: Telemetrie meldet Alarm.':'Leckagesensor gespeichert.'; h.style.color='var(--green)';
 }
 async function onSportChange(){
   await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -1385,13 +1300,11 @@ async function importConfigData(data){
 // das Modul selbst neu; die Antwort trifft trotzdem noch ein, bevor die
 // Verbindung tatsaechlich abbricht.
 function uploadOtaFile(file){
-  // v5.10: Komplett-Image vorher abweisen, waehrend des Uploads Seite sperren
-  if(!otaFileCheck(file)){ $('ota-file').value=''; return; }
-  // v4.05: gemeinsamer Upload aus /rc_common.js
+  // v4.05: gemeinsamer Upload aus /rc_common.js (ab RC_Common 1.8.0 mit
+  // Seitensperre, Erfolgsmeldung und Pruefung auf Komplett-Image)
   rcOtaUpload(file,$('ota-status'),$('ota-file'),function(ok,err){
-    otaFinished(ok);
     if(!ok) alert('Update fehlgeschlagen ('+rcErrText(err)+').');
-  },()=>rcBackupSnapshot(collectConfig).then(otaPrepare));   // v4.06: vorher Backup im Flash
+  },()=>rcBackupSnapshot(collectConfig));   // v4.06: vorher Backup im Flash
 }
 
 // ─── Backup im Flash des Moduls (v4.06, RC_Common config_backup) ───────
@@ -1479,7 +1392,6 @@ async function pollDebug(){
     if(p.leak){   // v5.08
       const l=p.leak;
       ph2+=`Leckagesensor: <b style="color:${l.alarm?'#c00':'inherit'}">${l.state}</b>`+(l.mv>=0?`, ${l.mv} mV`:'')+`, nasse Messungen in Folge ${l.wet_count}, Alarme ${l.alarms}<br>`;
-      if($('leak-state'))$('leak-state').textContent=l.state+(l.mv>=0?` (${l.mv} mV)`:'');
     }
     if(p.gps){
       const g=p.gps;
@@ -1637,14 +1549,7 @@ static void handleStatus() {
         j += ",\"sport_frames\":" + String(sportGetValidFrames());
         j += ",\"sport_crc\":"    + String(sportGetCrcErrors());
     }
-    if (leakIsActive()) {   // v5.08
-        j += ",\"leak\":{\"state\":\"" + String(leakStateText()) + "\"";
-        j += ",\"alarm\":" + String(leakAlarm() ? "true" : "false");
-        j += ",\"wet\":" + String(leakWet() ? "true" : "false");
-        j += ",\"mv\":" + String(leakMilliVolts());
-        j += ",\"wet_count\":" + String(leakWetCount());
-        j += ",\"alarms\":" + String(leakAlarmCount()) + "}";
-    }
+    if (leakIsActive()) j += "," + leakStatusJson();   // v5.08: Leckagesensor (RC_Common)
     if (gpsIsActive()) {
         j += ",\"gps\":{\"fix\":" + String(gpsHasFix() ? "true" : "false");
         j += ",\"sats\":" + String(gpsGetSatellites());
@@ -1690,10 +1595,7 @@ static void handleConfig() {
         j += "\"sport_poll0\":" + String(g_sport_poll[0]) + ",";   // v5.06
         j += "\"sport_poll1\":" + String(g_sport_poll[1]) + ",";
         j += "\"sport_src\":" + String(g_sport_src) + ",";
-        j += "\"leak_mode\":" + String(g_leak.mode) + ",";   // v5.08
-        j += "\"leak_sec\":" + String(g_leak.alarmSec) + ",";
-        j += "\"leak_tid\":" + String(g_leak.teleId) + ",";
-        j += "\"leak_thr\":" + String(g_leak.thr) + ",";   // v5.10
+        j += leakConfigJson(g_leak) + ",";   // v5.08: Leckagesensor (RC_Common)
 #if defined(UART_C_SERIAL)
         j += "\"has_portc\":true,";
 #else
@@ -1821,11 +1723,7 @@ static void handleConfig() {
       g_sport_src = (uint8_t)v; changed = true;
     }
     // v5.08: Leckagesensor (wirkt sofort), leak_test = 10 s Test-Alarm
-    if (webJsonInt(body, "leak_mode", v) && v >= 0 && v <= 1 && (uint8_t)v != g_leak.mode) { g_leak.mode = (uint8_t)v; changed = true; }
-    if (webJsonInt(body, "leak_sec", v) && v >= 1 && v <= 30 && (uint8_t)v != g_leak.alarmSec) { g_leak.alarmSec = (uint8_t)v; changed = true; }
-    if (webJsonInt(body, "leak_tid", v) && v >= 0 && v <= 31 && (uint8_t)v != g_leak.teleId) { g_leak.teleId = (uint8_t)v; changed = true; }
-    if (webJsonInt(body, "leak_thr", v) && v >= 0 && v < LEAK_THR_COUNT && (uint8_t)v != g_leak.thr) { g_leak.thr = (uint8_t)v; changed = true; }   // v5.10
-    if (webJsonInt(body, "leak_test", v)) leakTest(v ? 10000 : 0);
+    if (leakConfigApply(body, g_leak)) changed = true;
 
     String s;
     if (webJsonString(body, "dnam", s)) {

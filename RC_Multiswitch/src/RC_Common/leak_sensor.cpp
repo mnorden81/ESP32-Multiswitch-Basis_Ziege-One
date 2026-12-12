@@ -1,5 +1,6 @@
 // leak_sensor.cpp - RC_Common, siehe leak_sensor.h
 #include "leak_sensor.h"
+#include "lua_menu.h"
 
 void leakSanitize(LeakConfig& c) {
     if (c.mode > 1) c.mode = 0;
@@ -8,9 +9,50 @@ void leakSanitize(LeakConfig& c) {
     if (c.thr >= LEAK_THR_COUNT) c.thr = LEAK_DEFAULT.thr;
 }
 
+// ── Lua ────────────────────────────────────────────────────────────────
+static const LeakLuaHooks* s_lua = nullptr;
+
+// arg: 0 Versorgung, 1 Alarm nach, 2 Telemetrie ID, 3 testen, 4 Schwelle
+static uint8_t luaLeakGet(uint8_t i) {
+    if (!s_lua || !s_lua->cfg) return 0;
+    const LeakConfig& c = *s_lua->cfg;
+    switch (i) {
+        case 0: return c.mode;
+        case 1: return c.alarmSec;
+        case 2: return c.teleId;
+        case 3: return leakTestActive() ? 1 : 0;
+        default: return c.thr;
+    }
+}
+static void luaLeakSet(uint8_t i, uint8_t v) {
+    if (i == 3) { leakTest(v ? 10000 : 0); return; }
+    if (!s_lua || !s_lua->cfg) return;
+    LeakConfig& c = *s_lua->cfg;
+    if (i == 0) c.mode = v; else if (i == 1) c.alarmSec = v; else if (i == 2) c.teleId = v; else c.thr = v;
+    leakSanitize(c);
+    if (s_lua->save) s_lua->save();
+}
+static void luaLeakView(uint8_t, LuaView& v, char*) {
+    if (!s_lua || !s_lua->selected || !s_lua->selected()) v.hidden = true;
+}
+static void luaLeakViewState(uint8_t a, LuaView& v, char* buf) {
+    luaLeakView(a, v, buf);
+    v.text = leakIsActive() ? leakStateText() : "nach Neustart aktiv";
+}
+
+void leakLuaAdd(LuaMenu& m, uint8_t id, uint8_t parent, const LeakLuaHooks* hooks) {
+    s_lua = hooks;
+    m.select(id,     parent, "Leck Versorgung", LEAK_MODE_OPTIONS, luaLeakGet, luaLeakSet, 0)->view = luaLeakView;
+    m.u8(id + 1,     parent, "Leck Alarm nach", 1, 30, "s", luaLeakGet, luaLeakSet, 1)->view = luaLeakView;
+    m.u8(id + 2,     parent, "Leck Telemetrie ID", 0, 31, "", luaLeakGet, luaLeakSet, 2)->view = luaLeakView;
+    m.info(id + 3,   parent, "Leck Status", "")->view = luaLeakViewState;
+    m.select(id + 4, parent, "Leck testen", "Aus;10 s", luaLeakGet, luaLeakSet, 3)->view = luaLeakView;
+    m.select(id + 5, parent, "Leck Schwelle", LEAK_THR_OPTIONS, luaLeakGet, luaLeakSet, 4)->view = luaLeakView;
+}
+
 #ifdef ARDUINO
-#include <Arduino.h>
 #include "CRSF_ESP32/crsf_esp32.h"
+#include "web_common.h"
 
 static const LeakConfig* s_cfg = &LEAK_DEFAULT;
 static bool     s_active = false;
@@ -66,7 +108,7 @@ void leakUpdate() {
     s_charging = false;
     bool low = digitalRead(s_rx) == LOW;
     s_mv = isAdc1(s_rx) ? (int32_t)analogReadMilliVolts(s_rx) : -1;
-    int32_t thrMv = leakThrMilliVolts(s_cfg->thr);   // 1.8.1: Spannungsschwelle
+    int32_t thrMv = leakThrMilliVolts(s_cfg->thr);   // Spannungsschwelle
     s_wet = (s_mv >= 0 && thrMv > 0) ? (s_mv < thrMv) : low;
     digitalWrite(s_tx, LOW);
     pinMode(s_rx, OUTPUT);
@@ -107,4 +149,58 @@ const char* leakStateText() {
     if (s_alarm) return "LECK-ALARM";
     return s_wet ? "nass" : "trocken";
 }
+
+// ── NVS und Web ────────────────────────────────────────────────────────
+void leakNvsLoad(Preferences& p, LeakConfig& c) {
+    c.mode     = p.getUChar("lkmode", LEAK_DEFAULT.mode);
+    c.alarmSec = p.getUChar("lksec",  LEAK_DEFAULT.alarmSec);
+    c.teleId   = p.getUChar("lktid",  LEAK_DEFAULT.teleId);
+    c.thr      = p.getUChar("lkthr",  LEAK_DEFAULT.thr);
+    leakSanitize(c);
+}
+void leakNvsSave(Preferences& p, const LeakConfig& c) {
+    p.putUChar("lkmode", c.mode);
+    p.putUChar("lksec",  c.alarmSec);
+    p.putUChar("lktid",  c.teleId);
+    p.putUChar("lkthr",  c.thr);
+}
+
+String leakConfigJson(const LeakConfig& c) {
+    return "\"leak_mode\":" + String(c.mode) + ",\"leak_sec\":" + String(c.alarmSec) +
+           ",\"leak_tid\":" + String(c.teleId) + ",\"leak_thr\":" + String(c.thr);
+}
+
+bool leakConfigApply(const String& body, LeakConfig& c) {
+    int v;
+    bool changed = false;
+    if (webJsonInt(body, "leak_mode", v) && v >= 0 && v <= 1 && (uint8_t)v != c.mode) { c.mode = (uint8_t)v; changed = true; }
+    if (webJsonInt(body, "leak_sec", v) && v >= 1 && v <= 30 && (uint8_t)v != c.alarmSec) { c.alarmSec = (uint8_t)v; changed = true; }
+    if (webJsonInt(body, "leak_tid", v) && v >= 0 && v <= 31 && (uint8_t)v != c.teleId) { c.teleId = (uint8_t)v; changed = true; }
+    if (webJsonInt(body, "leak_thr", v) && v >= 0 && v < LEAK_THR_COUNT && (uint8_t)v != c.thr) { c.thr = (uint8_t)v; changed = true; }
+    if (webJsonInt(body, "leak_test", v)) leakTest(v ? 10000 : 0);
+    return changed;
+}
+
+String leakStatusJson() {
+    if (!s_active) return "";
+    String j = "\"leak\":{\"state\":\"" + String(leakStateText()) + "\"";
+    j += ",\"alarm\":" + String(leakAlarm() ? "true" : "false");
+    j += ",\"wet\":" + String(s_wet ? "true" : "false");
+    j += ",\"mv\":" + String(s_mv);
+    j += ",\"wet_count\":" + String(s_wetCnt);
+    j += ",\"alarms\":" + String(s_alarms) + "}";
+    return j;
+}
+
+#else
+// Host (Tests, Pruefstand): kein Sensor
+bool     leakIsActive()   { return false; }
+bool     leakWet()        { return false; }
+bool     leakAlarm()      { return false; }
+bool     leakTestActive() { return false; }
+int32_t  leakMilliVolts() { return -1; }
+uint32_t leakAlarmCount() { return 0; }
+uint8_t  leakWetCount()   { return 0; }
+void     leakTest(uint32_t) {}
+const char* leakStateText() { return "aus"; }
 #endif
