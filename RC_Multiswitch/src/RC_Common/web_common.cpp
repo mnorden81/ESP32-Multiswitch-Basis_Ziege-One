@@ -253,12 +253,13 @@ function rcFactoryCard(el,o){
   state();
 }
 // 1.8.0: Leckagesensor (leak_sensor.h). el = leeres <div>, o = {row:'Klasse
-// einer Zeile' (Vorgabe row), btn:'Knopf-Klasse', post:function(obj){...}
-// speichert obj (leak_mode/leak_sec/leak_tid/leak_thr bzw. leak_test:1)}.
+// einer Zeile' (Vorgabe row), lbl:'Klasse der Beschriftung', btn:'Knopf-
+// Klasse', post:function(obj){...} speichert obj (leak_mode/leak_sec/
+// leak_tid/leak_thr bzw. leak_test:1)}.
 // Zeilen: <div class=row><label>..</label><select|span|button></div>.
 function rcLeakRows(el,o){
-  o=o||{};el._leak=o;var R=o.row||'row',B=o.btn||'btn';
-  function row(t,h){return '<div class="'+R+'"><label>'+t+'</label>'+h+'</div>';}
+  o=o||{};el._leak=o;var R=o.row||'row',B=o.btn||'btn',L=o.lbl?' class="'+o.lbl+'"':'';
+  function row(t,h){return '<div class="'+R+'"><label'+L+'>'+t+'</label>'+h+'</div>';}
   el.innerHTML=row('Leck Versorgung','<select data-l="mode"></select>')+
     row('Leck Alarm nach (s)','<select data-l="sec"></select>')+
     row('Leck Schwelle','<select data-l="thr"></select>')+
