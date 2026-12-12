@@ -34,7 +34,7 @@ void tearDown() {}
 // ── UART-Rollen ─────────────────────────────────────────────────────────
 
 void test_role_names_and_options() {
-    TEST_ASSERT_EQUAL_STRING("Aus;CRSF;S.Port;GPS;Raw", uartRoleOptions());
+    TEST_ASSERT_EQUAL_STRING("Aus;CRSF;S.Port;GPS;Raw;Leck", uartRoleOptions());
     TEST_ASSERT_EQUAL_STRING("GPS", uartRoleName(UROLE_GPS));
     TEST_ASSERT_EQUAL_STRING("Aus", uartRoleName(99));
     TEST_ASSERT_EQUAL_UINT8(UROLE_COUNT, LuaMenu::optionCount(uartRoleOptions()));
