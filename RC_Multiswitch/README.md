@@ -58,7 +58,7 @@ Lua-Menü und Telemetrie gibt es nur bei CRSF (4–6).
 
 ## Funk (ab v5.01)
 
-Module ohne Kabel zum Empfänger bekommen CRSF per Funk (ESP-NOW). Das Modul am Empfänger läuft als **Zentrale** (RC-System 5), die anderen als **Teilnehmer** (RC-System 6, GPIO16/17 bleiben dann frei). Kanäle, Lua-Menü und Telemetrie laufen über Funk. Fahrzeug-Kennung und Funkkanal müssen überall gleich sein: Web-UI Reiter RC-System, Karte „Funk“, oder Lua-Ordner „Funk“. Der Reiter „Funk“ zeigt die Verbindungsqualität. Ohne Funk-Daten gehen nach 2 s alle Ausgänge aus. Mit Funk läuft das WLAN auf dem Funkkanal.
+Module ohne Kabel zum Empfänger bekommen CRSF per Funk (ESP-NOW). Das Modul am Empfänger läuft als **Zentrale** (RC-System 5), die anderen als **Teilnehmer** (RC-System 6, GPIO16/17 bleiben dann frei). Kanäle, Lua-Menü und Telemetrie laufen über Funk. Fahrzeug-Kennung und Funkkanal müssen überall gleich sein: Web-UI Reiter RC-System, Karte „Funk“, oder Lua-Ordner „Funk“. Der Reiter „Funk“ zeigt die Verbindungsqualität. Ohne Funk-Daten geht jeder Ausgang nach 2 s in seinen Failsafe (ab v5.12 je Ausgang einstellbar, Werkseinstellung Aus). Mit Funk läuft das WLAN auf dem Funkkanal.
 
 ## Web-Interface
 

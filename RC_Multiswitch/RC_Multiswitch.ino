@@ -72,7 +72,11 @@
 #include "src/RC_Common/factory_reset.h"   // v5.07
 #include "src/RC_Common/leak_sensor.h"     // v5.08
 
-constexpr uint16_t Version = 511; // 5.11 - CRSF Parameter Version Number
+constexpr uint16_t Version = 512; // 5.12 - CRSF Parameter Version Number
+// v5.12: Failsafe je Ausgang (Aus/Halten/An/Blinken langsam/schnell/Blitz +
+//        PWM), Leck-Aktion je Ausgang (Pumpe/Warnlicht) mit Nachlauf, PWM-
+//        Quelle "Kanal 1-16" in Web und Lua waehlbar und auf 0-255 begrenzt,
+//        SBUS ohne Frames nach 1 s statt 10 s Failsafe. Lua 48-53.
 // v5.08: UART B/C Rolle "Leck" (Leckagesensor, RC_Common 1.8.0): Fuehler an
 //        RX und GND, ohne VCC oder TX als VCC. Lua UART B/C Felder 42-46,
 //        Web Karte UART B/C, Telemetrie CRSF-Temperatur (Quelle 5).
@@ -201,6 +205,29 @@ uint8_t  g_sport_poll[2] = {SPORT_POLL_DEFAULT[0], SPORT_POLL_DEFAULT[1]};
 uint8_t  g_sport_src     = 0;
 // v5.08: Leckagesensor (Rolle Leck). NVS lkmode/lksec/lktid, wirkt sofort.
 LeakConfig g_leak = LEAK_DEFAULT;
+
+// ======== Failsafe und Leck-Aktion je Ausgang (v5.12) ===========
+// fs_mode: Verhalten ohne gueltiges RC-Signal (BUS_OK false)
+//   0 Aus, 1 Halten (letzter Zustand inkl. Blinken/PWM), 2 An,
+//   3 Blinken langsam, 4 Blinken schnell, 5 Blitz
+// lk_mode: Verhalten bei Leck-Alarm (Rolle Leck, auch Test-Alarm), wirkt
+//   immer, auch ohne Signal: 0 keine Wirkung, 1 An, 2 Blinken langsam,
+//   3 Blinken schnell, 4 Blitz, 5 Aus
+// fs_pwm/lk_pwm: Helligkeit/Drehzahl 0-255 fuer An und Blinken.
+// g_leak_run: Nachlauf in s, nachdem der Fuehler wieder trocken ist.
+// NVS fsm0-7, fsv0-7, lkm0-7, lkv0-7, lknl. Werkseinstellung wie bisher:
+// Failsafe Aus, Leck keine Wirkung.
+static constexpr uint8_t FS_MODE_COUNT = 6;
+static constexpr uint8_t LK_MODE_COUNT = 6;
+static const char* const FS_MODE_OPTIONS = "Aus;Halten;An;Blinken langsam;Blinken schnell;Blitz";
+static const char* const LK_MODE_OPTIONS = "Nichts;An;Blinken langsam;Blinken schnell;Blitz;Aus";
+uint8_t  fs_mode[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+uint8_t  fs_pwm[8]  = {255, 255, 255, 255, 255, 255, 255, 255};
+uint8_t  lk_mode[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+uint8_t  lk_pwm[8]  = {255, 255, 255, 255, 255, 255, 255, 255};
+uint8_t  g_leak_run = 30;
+bool     g_had_signal   = false;   // seit dem Start schon einmal gueltiges Signal
+unsigned long g_leak_last_ms = 0;  // letzter Zeitpunkt mit Leck-Alarm (0 = noch nie)
 
 // Neue Rolle: Baudrate auf den Protokollwert der Rolle setzen (Raw und
 // Aus behalten die bisherige)
@@ -353,7 +380,13 @@ static void nvsWriteNow() {
         snprintf(key, sizeof(key), "ak3_%d", i); p.putInt(key, Ausgang_Kanal3[i]);
         snprintf(key, sizeof(key), "pw3_%d", i); p.putInt(key, pwm_wert3[i]);
         snprintf(key, sizeof(key), "mo3_%d", i); p.putInt(key, mode3[i]);
+        // v5.12: Failsafe und Leck-Aktion
+        snprintf(key, sizeof(key), "fsm%d", i); p.putUChar(key, fs_mode[i]);
+        snprintf(key, sizeof(key), "fsv%d", i); p.putUChar(key, fs_pwm[i]);
+        snprintf(key, sizeof(key), "lkm%d", i); p.putUChar(key, lk_mode[i]);
+        snprintf(key, sizeof(key), "lkv%d", i); p.putUChar(key, lk_pwm[i]);
     }
+    p.putUChar("lknl", g_leak_run);   // v5.12
     p.putBool("ledrgb", g_led_rgb);   // v4.10
     p.putUChar("board", g_board);     // v5.00
     p.putUChar("spid0", g_sport_poll[0]);   // v5.06
@@ -420,7 +453,15 @@ static void nvsLoad() {
         snprintf(key, sizeof(key), "ak3_%d", i); Ausgang_Kanal3[i] = p.getInt(key, 255);
         snprintf(key, sizeof(key), "pw3_%d", i); pwm_wert3[i]      = p.getInt(key, 255);
         snprintf(key, sizeof(key), "mo3_%d", i); mode3[i]          = p.getInt(key, 0);
+        // v5.12: Failsafe und Leck-Aktion (fehlen vor v5.12 -> Aus / keine Wirkung)
+        snprintf(key, sizeof(key), "fsm%d", i); fs_mode[i] = p.getUChar(key, 0);
+        snprintf(key, sizeof(key), "fsv%d", i); fs_pwm[i]  = p.getUChar(key, 255);
+        snprintf(key, sizeof(key), "lkm%d", i); lk_mode[i] = p.getUChar(key, 0);
+        snprintf(key, sizeof(key), "lkv%d", i); lk_pwm[i]  = p.getUChar(key, 255);
+        if (fs_mode[i] >= FS_MODE_COUNT) fs_mode[i] = 0;
+        if (lk_mode[i] >= LK_MODE_COUNT) lk_mode[i] = 0;
     }
+    g_leak_run = p.getUChar("lknl", 30);   // v5.12
     g_led_rgb = p.getBool("ledrgb", STATUS_LED_RGB_DEFAULT);   // v4.10
     for (int i = 0; i < 2; i++) {                              // v5.06
         uint8_t b = p.getUChar(i ? "spid1" : "spid0", SPORT_POLL_DEFAULT[i]);
@@ -461,7 +502,9 @@ void nvsReset() {
         // NEU V3.10: Konfig 2/3 zuruecksetzen (ungenutzt)
         Ausgang_Kanal2[i] = 255; pwm_wert2[i] = 255; mode2[i] = 0;
         Ausgang_Kanal3[i] = 255; pwm_wert3[i] = 255; mode3[i] = 0;
+        fs_mode[i] = 0; fs_pwm[i] = 255; lk_mode[i] = 0; lk_pwm[i] = 255;   // v5.12
     }
+    g_leak_run = 30;   // v5.12
     strncpy(g_wifi_ssid,   "MultiSwitch", sizeof(g_wifi_ssid)-1);
     strncpy(g_wifi_pass,   "123456789",   sizeof(g_wifi_pass)-1);
     strncpy(g_wifi_ip,     "192.168.1.1", sizeof(g_wifi_ip)-1);
@@ -545,9 +588,10 @@ static void checkCrsfTimeout() {
 }
 
 // ======== SBUS-Zeitlimit (NEU v4.03) ============================
-// Ohne SBUS-Frames (nicht nur Failsafe-Bit) gilt das Signal nach 10 s als
-// weg. lastSbusFrameMs wird beim Empfang jedes Frames gesetzt (loop()).
-static constexpr unsigned long SBUS_TIMEOUT_MS = 10000;
+// Ohne SBUS-Frames (nicht nur Failsafe-Bit) gilt das Signal nach 1 s als
+// weg (v5.12, vorher 10 s). lastSbusFrameMs wird beim Empfang jedes Frames
+// gesetzt (loop()).
+static constexpr unsigned long SBUS_TIMEOUT_MS = 1000;
 static void checkSbusTimeout() {
     if (rcIsCrsf(RC_System_boot)) return;
     if (lastSbusFrameMs == 0 || millis() - lastSbusFrameMs > SBUS_TIMEOUT_MS) {
@@ -767,8 +811,9 @@ static void setKanalQuelleNr(int x, uint8_t quelle, uint8_t nr) {
     else Ausgang_Kanal[x] = 88 + min(idx, (uint8_t)7);                  // MKan2: 88-95
 }
 
-// PWM-Modus: 0=Festwert, 1=MWprop
+// PWM-Modus: 0=Festwert, 1=MWprop, 2=Kanal (v5.12, pwm_wert 300-315)
 static uint8_t getPwmModus(int x) {
+    if (pwm_wert[x] >= PWM_CHANNEL_OFFSET && pwm_wert[x] < PWM_CHANNEL_OFFSET + 16) return 2;
     return (pwm_wert[x] >= 200 && pwm_wert[x] <= 207) ? 1 : 0;
 }
 
@@ -824,7 +869,7 @@ static void luaViewFunkInfo(uint8_t, LuaView& v, char* buf) {
 // Argument die Ausgang- bzw. UART-Nummer. Schreiben ist auf min/max der
 // gerade gesendeten Ansicht begrenzt.
 static constexpr uint8_t OUTS_FI          = 5;    // v5.05: Ordner "Ausgaenge"
-static constexpr uint8_t CRSF_PARAM_COUNT = 47;   // v5.06: +3 LiPo (35-37), v5.07: Werkseinstellung (38-41), v5.08: Leck (42-46), v5.10: Leck Schwelle (47)
+static constexpr uint8_t CRSF_PARAM_COUNT = 53;   // v5.06: +3 LiPo (35-37), v5.07: Werkseinstellung (38-41), v5.08: Leck (42-46), v5.10: Leck Schwelle (47), v5.12: PWM Kanal, Failsafe, Leck-Aktion (48-53)
 static LuaItem luaItems[CRSF_PARAM_COUNT + 1];
 static LuaMenu luaMenu(luaItems, CRSF_PARAM_COUNT + 1);
 
@@ -889,16 +934,21 @@ static void    luaSetBlinkOff(uint8_t x, uint8_t v) { mode[x] = (mode[x] & 0xFF0
 
 static uint8_t luaGetPwmModus(uint8_t x) { return getPwmModus(x); }
 static void    luaSetPwmModus(uint8_t x, uint8_t v) {
+    uint8_t alt = getPwmModus(x);
+    if (v == alt) return;
     if (v == 1) {
+        if (!rcIsCrsf(RC_System_boot)) return;   // MWprop nur bei CRSF
         pwm_wert[x] = 200 + x;        // MWprop
         einkanal_Data |= (1 << x);    // Ausgang einschalten
-    } else if (getPwmModus(x) == 1) {
+    } else if (v == 2) {
+        pwm_wert[x] = PWM_CHANNEL_OFFSET;   // v5.12: Kanal 1, Nummer im Feld "PWM Kanal"
+    } else {
         pwm_wert[x] = 255;            // zurueck auf Festwert
     }
     nvsSave();
 }
 static void luaViewPwmModus(uint8_t, LuaView& v, char*) {
-    if (!rcIsCrsf(RC_System_boot)) { v.type = LUA_INFO; v.text = "Festwert (SBUS)"; }   // MWprop nur bei CRSF
+    if (!rcIsCrsf(RC_System_boot)) v.text = "Festwert;(nur CRSF);RC-Kanal";   // MWprop nur bei CRSF
 }
 static uint8_t luaGetPwm(uint8_t x)            { return (uint8_t)pwm_wert[x]; }
 static void    luaSetPwm(uint8_t x, uint8_t v) { pwm_wert[x] = v; nvsSave(); }
@@ -907,10 +957,30 @@ static void    luaSetPwm(uint8_t x, uint8_t v) { pwm_wert[x] = v; nvsSave(); }
 // "Festwert" nicht neu laden (es laedt nur Zahlen-/Auswahlfelder nach) - der
 // Festwert liess sich dann erst nach Verlassen des Menues einstellen.
 static void    luaViewPwm(uint8_t x, LuaView& v, char*) {
-    if (getPwmModus(x) != 1) return;
+    if (getPwmModus(x) == 0) return;
     v.min = v.max = v.value;
-    v.hidden = true;   // bei MWprop ausgeblendet (Typ bleibt Zahl)
+    v.hidden = true;   // bei MWprop/Kanal ausgeblendet (Typ bleibt Zahl)
 }
+// v5.12: PWM aus RC-Kanal 1-16 (pwm_wert 300-315)
+static uint8_t luaGetPwmKanal(uint8_t x) {
+    return getPwmModus(x) == 2 ? (uint8_t)(pwm_wert[x] - PWM_CHANNEL_OFFSET + 1) : 1;
+}
+static void    luaSetPwmKanal(uint8_t x, uint8_t v) {
+    if (getPwmModus(x) != 2) return;
+    pwm_wert[x] = PWM_CHANNEL_OFFSET + constrain((int)v, 1, 16) - 1;
+    nvsSave();
+}
+static void    luaViewPwmKanal(uint8_t x, LuaView& v, char*) { if (getPwmModus(x) != 2) v.hidden = true; }
+// v5.12: Failsafe und Leck-Aktion je Ausgang
+static uint8_t luaGetFsMode(uint8_t x)            { return fs_mode[x]; }
+static void    luaSetFsMode(uint8_t x, uint8_t v) { fs_mode[x] = v < FS_MODE_COUNT ? v : 0; nvsSave(); }
+static uint8_t luaGetFsPwm(uint8_t x)             { return fs_pwm[x]; }
+static void    luaSetFsPwm(uint8_t x, uint8_t v)  { fs_pwm[x] = v; nvsSave(); }
+static void    luaViewFsPwm(uint8_t x, LuaView& v, char*) { if (fs_mode[x] < 2) v.hidden = true; }
+static uint8_t luaGetLkMode(uint8_t x)            { return lk_mode[x]; }
+static void    luaSetLkMode(uint8_t x, uint8_t v) { lk_mode[x] = v < LK_MODE_COUNT ? v : 0; nvsSave(); }
+static uint8_t luaGetLkPwm(uint8_t x)             { return lk_pwm[x]; }
+static void    luaSetLkPwm(uint8_t x, uint8_t v)  { lk_pwm[x] = v; nvsSave(); }
 static uint8_t luaGetTest(uint8_t)             { return 0; }
 static void    luaSetTest(uint8_t x, uint8_t v) {
     if (v) einkanal_Data |=  (1 << x);
@@ -949,6 +1019,19 @@ static uint8_t luaGetSelPwm(uint8_t)                 { return luaGetPwm(luaOutSe
 static void    luaSetSelPwm(uint8_t, uint8_t v)      { luaSetPwm(luaOutSel, v); }
 static void    luaViewSelPwm(uint8_t, LuaView& v, char* b) { luaViewPwm(luaOutSel, v, b); }
 static void    luaSetSelTest(uint8_t, uint8_t v)     { luaSetTest(luaOutSel, v); }
+// v5.12
+static uint8_t luaGetSelPwmKanal(uint8_t)            { return luaGetPwmKanal(luaOutSel); }
+static void    luaSetSelPwmKanal(uint8_t, uint8_t v) { luaSetPwmKanal(luaOutSel, v); }
+static void    luaViewSelPwmKanal(uint8_t, LuaView& v, char* b) { luaViewPwmKanal(luaOutSel, v, b); }
+static uint8_t luaGetSelFsMode(uint8_t)              { return luaGetFsMode(luaOutSel); }
+static void    luaSetSelFsMode(uint8_t, uint8_t v)   { luaSetFsMode(luaOutSel, v); }
+static uint8_t luaGetSelFsPwm(uint8_t)               { return luaGetFsPwm(luaOutSel); }
+static void    luaSetSelFsPwm(uint8_t, uint8_t v)    { luaSetFsPwm(luaOutSel, v); }
+static void    luaViewSelFsPwm(uint8_t, LuaView& v, char* b) { luaViewFsPwm(luaOutSel, v, b); }
+static uint8_t luaGetSelLkMode(uint8_t)              { return luaGetLkMode(luaOutSel); }
+static void    luaSetSelLkMode(uint8_t, uint8_t v)   { luaSetLkMode(luaOutSel, v); }
+static uint8_t luaGetSelLkPwm(uint8_t)               { return luaGetLkPwm(luaOutSel); }
+static void    luaSetSelLkPwm(uint8_t, uint8_t v)    { luaSetLkPwm(luaOutSel, v); }
 
 // WLAN 17-19 (bis v5.04: 78-80): rein persistierend, wirkt beim naechsten Timeout bzw. Booten
 // (kein WLAN-Start aus dem CRSF-Handler, Lehre aus dem Soundmodul v7.15)
@@ -1001,6 +1084,14 @@ static bool leakRoleSelected() {
 }
 static void leakSaveHook() { nvsSave(); }
 static const LeakLuaHooks LEAK_HOOKS = {&g_leak, leakSaveHook, leakRoleSelected};
+// v5.12: Leck-Aktion nur sichtbar, wenn ein Port die Rolle Leck hat
+static void luaViewSelLkMode(uint8_t, LuaView& v, char*) { if (!leakRoleSelected()) v.hidden = true; }
+static void luaViewSelLkPwm(uint8_t, LuaView& v, char*) {
+    if (!leakRoleSelected() || lk_mode[luaOutSel] == 0 || lk_mode[luaOutSel] == 5) v.hidden = true;
+}
+static uint8_t luaGetLeakRun(uint8_t)            { return g_leak_run; }
+static void    luaSetLeakRun(uint8_t, uint8_t v) { g_leak_run = v; nvsSave(); }
+static void    luaViewLeakRun(uint8_t, LuaView& v, char*) { if (!leakRoleSelected()) v.hidden = true; }
 
 static void buildLuaMenu() {
     LuaMenu& m = luaMenu;
@@ -1033,7 +1124,7 @@ static void buildLuaMenu() {
     m.select(A + 5, A, "Blink", "Dauerlicht;Blinken", luaGetSelBlink, luaSetSelBlink);
     m.u8(A + 6, A, "Blink AN *10ms", 1, 250, "", luaGetSelBlinkOn, luaSetSelBlinkOn)->view = luaViewSelBlinkTime;
     m.u8(A + 7, A, "Blink AUS *10ms", 1, 250, "", luaGetSelBlinkOff, luaSetSelBlinkOff)->view = luaViewSelBlinkTime;
-    m.select(A + 8, A, "PWM Modus", "Festwert;MWprop (Kanal=Ausgang)", luaGetSelPwmModus, luaSetSelPwmModus)->view = luaViewPwmModus;
+    m.select(A + 8, A, "PWM Modus", "Festwert;MWprop (Kanal=Ausgang);RC-Kanal", luaGetSelPwmModus, luaSetSelPwmModus)->view = luaViewPwmModus;
     m.u8(A + 9, A, "PWM Festwert", 0, 255, "", luaGetSelPwm, luaSetSelPwm)->view = luaViewSelPwm;
     m.select(A + 10, A, "Test", "Aus;Ein", luaGetTest, luaSetSelTest);
     m.folder(16, 0, "WLAN");
@@ -1080,8 +1171,15 @@ static void buildLuaMenu() {
     factoryLuaAdd(m, 38);
     // v5.08: Leckagesensor (Ordner UART B/C)
     leakLuaAdd(m, 42, 20, &LEAK_HOOKS);   // 42-47
+    // v5.12: PWM Kanal, Failsafe und Leck-Aktion (Ordner Ausgaenge), Nachlauf (UART B/C)
+    m.u8(48, A, "PWM Kanal", 1, 16, "", luaGetSelPwmKanal, luaSetSelPwmKanal)->view = luaViewSelPwmKanal;
+    m.select(49, A, "Failsafe", FS_MODE_OPTIONS, luaGetSelFsMode, luaSetSelFsMode);
+    m.u8(50, A, "Failsafe PWM", 0, 255, "", luaGetSelFsPwm, luaSetSelFsPwm)->view = luaViewSelFsPwm;
+    m.select(51, A, "Bei Leck", LK_MODE_OPTIONS, luaGetSelLkMode, luaSetSelLkMode)->view = luaViewSelLkMode;
+    m.u8(52, A, "Leck PWM", 0, 255, "", luaGetSelLkPwm, luaSetSelLkPwm)->view = luaViewSelLkPwm;
+    m.u8(53, 20, "Leck Nachlauf", 0, 250, "s", luaGetLeakRun, luaSetLeakRun)->view = luaViewLeakRun;
     static_assert(OUTS_FI + 10 + 1 == 16, "Lua-Feldnummern nicht lueckenlos");
-    static_assert(42 + LEAK_LUA_FIELDS - 1 == CRSF_PARAM_COUNT, "Lua-Feldnummern nicht lueckenlos");
+    static_assert(42 + LEAK_LUA_FIELDS - 1 + 6 == CRSF_PARAM_COUNT, "Lua-Feldnummern nicht lueckenlos");
 }
 
 // ======== Webinterface ==========================================
@@ -1090,6 +1188,7 @@ static void buildLuaMenu() {
 
 
 
+static bool leakActionActive(unsigned long now);   // v5.12, fuer /api/status
 #include "webui.h"
 
 // ======== WLAN-Auto-Failsafe (NEU v2.00) ========================
@@ -1149,8 +1248,11 @@ static void bootButtonCheck() {
 static uint8_t getPwmDuty(int pv) {
     if (pv >= PWM_CHANNEL_OFFSET) {
         // Kanal-gemappter PWM-Wert
-        return (uint8_t)map(channel_output[pv - PWM_CHANNEL_OFFSET],
-                            SBUS_PWM_MIN, SBUS_PWM_MAX, 0, PWM_MAX);
+        // v5.12: auf 0-255 begrenzt (CRSF-Minimum 172 ergab vorher ~252)
+        int k = pv - PWM_CHANNEL_OFFSET;
+        if (k > 15) return 0;
+        long v = map(channel_output[k], SBUS_PWM_MIN, SBUS_PWM_MAX, 0, PWM_MAX);
+        return (uint8_t)constrain(v, 0L, (long)PWM_MAX);
     } else if (pv >= 200 && pv <= 207) {
         // MWprop-Kanal (NEU v0.14)
         return wm_prop_value[pv - 200];
@@ -1183,11 +1285,52 @@ static void outWrite(int x, uint8_t duty) {
     else           digitalWrite(OutPin[x], duty >= 128 ? HIGH : LOW);
 }
 
+// ======== Failsafe-/Leck-Muster (v5.12) ==========================
+// Muster: 0 aus, 1 an, 2 Blinken langsam 500/500 ms, 3 Blinken schnell
+// 100/100 ms, 4 Blitz 100/900 ms. Der Takt laeuft an millis(), damit alle
+// Ausgaenge mit gleichem Muster gleichzeitig blinken.
+static constexpr uint8_t FS_PATTERN[FS_MODE_COUNT] = {0, 0, 1, 2, 3, 4};   // Index 1 = Halten
+static constexpr uint8_t LK_PATTERN[LK_MODE_COUNT] = {0, 1, 2, 3, 4, 0};   // Index 0 = keine Wirkung
+static uint8_t patternDuty(uint8_t pattern, uint8_t pwm, unsigned long now) {
+    switch (pattern) {
+        case 1: return pwm;
+        case 2: return (now % 1000) < 500 ? pwm : 0;
+        case 3: return (now % 200)  < 100 ? pwm : 0;
+        case 4: return (now % 1000) < 100 ? pwm : 0;
+        default: return 0;
+    }
+}
+// Leck-Aktion aktiv: Alarm (auch Test-Alarm) oder Nachlauf nach dem Alarm
+static bool leakActionActive(unsigned long now) {
+    if (leakAlarm()) { g_leak_last_ms = now ? now : 1; return true; }
+    return g_leak_last_ms != 0 && now - g_leak_last_ms < (unsigned long)g_leak_run * 1000UL;
+}
+
 // ======== Output ================================================
 // Zentrale Ausgabefunktion – EINZIGER Aufrufer von outWrite().
+// v5.12: Reihenfolge Test (manuell) > Leck-Aktion > Failsafe > Normalbetrieb.
+// Failsafe "Halten" laeuft mit den letzten gueltigen Werten normal weiter.
 static void Output(uint16_t d) {
     unsigned long now = millis();
+    if (BUS_OK) g_had_signal = true;
+    const bool leakAct = leakActionActive(now);
     for (int x = 0; x < 8; x++) {
+        // v5.12: Leck-Aktion und Failsafe mit festem Muster
+        if (!g_manual_override[x]) {
+            int pattern = -1;
+            uint8_t pwm = 0;
+            if (leakAct && lk_mode[x] != 0) {
+                pattern = LK_PATTERN[lk_mode[x]]; pwm = lk_pwm[x];
+            } else if (!BUS_OK && !(fs_mode[x] == 1 && g_had_signal)) {
+                pattern = FS_PATTERN[fs_mode[x]]; pwm = fs_pwm[x];
+            }
+            if (pattern >= 0) {
+                Ausgang[x] = (pattern != 0);
+                blinkOn[x] = false;
+                outWrite(x, patternDuty((uint8_t)pattern, pwm, now));
+                continue;
+            }
+        }
         // NEU V3.10: bis zu 3 Konfigurationen je Ausgang, Prioritaet 1>2>3.
         // activeSlot merkt sich, welche Konfiguration gerade Ausgang[x]
         // bestimmt hat - massgeblich fuer Blink/PWM weiter unten. Default 0
@@ -1202,9 +1345,6 @@ static void Output(uint16_t d) {
                 blinkOn[x] = false;
             }
             Ausgang[x] = newState;
-
-        } else if (!BUS_OK) {
-            Ausgang[x] = false;
 
         } else if (evalSlotActive(Ausgang_Kanal[x], pwm_wert[x], d)) {
             Ausgang[x] = true;  activeSlot = 0;  // Konfig 1

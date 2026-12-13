@@ -19,9 +19,11 @@ PST.register('mock_multiswitch', function (variant, ctx) {
       led_rgb: true,
       sport_poll0: 0xA1, sport_poll1: 0x22, sport_src: 0,   // v5.06
       leak_mode: 0, leak_sec: 3, leak_tid: 5, leak_thr: 4,   // v5.08/v5.10
+      leak_run: 30,   // v5.12: Nachlauf der Leck-Aktion
       out: names.map(function (nm, i) {
         return { name: nm, kanal: (K.Ausgang_Kanal || [])[i] != null ? K.Ausgang_Kanal[i] : i, pwm: 255, mode: 0,
-          kanal2: 255, pwm2: 255, mode2: 0, kanal3: 255, pwm3: 255, mode3: 0, on: false, override: false, manual: false };
+          kanal2: 255, pwm2: 255, mode2: 0, kanal3: 255, pwm3: 255, mode3: 0, on: false, override: false, manual: false,
+          fs_mode: 0, fs_pwm: 255, lk_mode: 0, lk_pwm: 255 };   // v5.12
       })
     };
   }
@@ -33,7 +35,8 @@ PST.register('mock_multiswitch', function (variant, ctx) {
     reset: function () { var keep = c.board; c = fresh(); if (sample) Object.keys(c).forEach(function (k) { if (k !== 'out' && sample[k] != null && typeof sample[k] === typeof c[k]) c[k] = sample[k]; }); c.board = keep; }
   };
   // Leckagesensor (RC_Common 1.8.0)
-  var leak = PST.leak({ cfg: c, selected: function () { return hasB && (c.portb_role === 5 || (hasC && c.portc_role === 5)); },
+  function leakSel() { return hasB && (c.portb_role === 5 || (hasC && c.portc_role === 5)); }
+  var leak = PST.leak({ cfg: c, selected: function () { return leakSel(); },
     active: function () { return !!boot.leak; }, adc: function () { return !!boot.leakAdc; } });
   var factory = PST.factory({ ap: 'MultiSwitch', sounds: false, save: fdef.save, load: fdef.load, reset: fdef.reset });
   // Startwerte aus dem Code, wenn build.py handleConfig() ausgewertet hat
@@ -65,6 +68,7 @@ PST.register('mock_multiswitch', function (variant, ctx) {
     j.board_info = { name: boardName(), chip: K.BOARD_CHIP || chip, rx: K.UART_A_RX, tx: K.UART_A_TX, out: pins(), led: K.BOARD_LED_TEXT || '', wifi: K.BOARD_WIFI_TEXT || '' };
     j.sport_poll0 = c.sport_poll0; j.sport_poll1 = c.sport_poll1; j.sport_src = c.sport_src;   // v5.06
     j.leak_mode = c.leak_mode; j.leak_sec = c.leak_sec; j.leak_tid = c.leak_tid; j.leak_thr = c.leak_thr;   // v5.08
+    j.leak_run = c.leak_run;   // v5.12
     j.funk_id = c.funk_id; j.funk_ch = c.funk_ch; j.funk_pwr = c.funk_pwr; j.funk_rate = c.funk_rate; j.funk_back = c.funk_back;
     return j;
   }
@@ -75,10 +79,13 @@ PST.register('mock_multiswitch', function (variant, ctx) {
       var on = o.manual ? o.on : !!(ekData & (1 << i));
       return { name: o.name, on: on, override: o.manual, kanal: o.kanal, pwm: o.pwm,
         mode_hex: '0x' + ('000' + o.mode.toString(16).toUpperCase()).slice(-4), mode: o.mode,
-        kanal2: o.kanal2, pwm2: o.pwm2, mode2: o.mode2, kanal3: o.kanal3, pwm3: o.pwm3, mode3: o.mode3 };
+        kanal2: o.kanal2, pwm2: o.pwm2, mode2: o.mode2, kanal3: o.kanal3, pwm3: o.pwm3, mode3: o.mode3,
+        fs_mode: o.fs_mode, fs_pwm: o.fs_pwm, lk_mode: o.lk_mode, lk_pwm: o.lk_pwm };   // v5.12
     });
     var j = { version: verText(), bus_ok: boot.rc !== 6, rc_system: boot.rc, rc_system_name: RC_NAMES[boot.rc] || '?', rc_system_boot: boot.rc,
-      einkanal_data_hex: ('0' + ekData.toString(16).toUpperCase()).slice(-2), outputs: outs, channels: ch, wm_prop: [0, 0, 0, 0, 0, 0, 0, 0],
+      einkanal_data_hex: ('0' + ekData.toString(16).toUpperCase()).slice(-2), outputs: outs,
+      leak_role: leakSel(), leak_run: c.leak_run, leak_act: false,   // v5.12
+      channels: ch, wm_prop: [0, 0, 0, 0, 0, 0, 0, 0],
       crsf_diag: { raw_bytes: Math.round(t * 1450) % 1e7, valid_frames: Math.round(t * 150) % 1e6, crc_errors: 0, device_pings: 3, param_reads: 41, param_writes: 2,
         devinfo_sent: 3, wm_cmds: 12, wm_hit: true, wm_own: c.modul_adress, wm_last: [0xC8, 0xEA, 0xA0, 0x01, c.modul_adress, 0, 0, 0],
         fwd_down: 0, fwd_up: 0, fwd_dropped: 0, down_crc: 0, dup_addr: false },
@@ -101,7 +108,7 @@ PST.register('mock_multiswitch', function (variant, ctx) {
   }
   var NUMKEYS = ['rc_system', 'crsf_channel', 'einkanal_mode', 'modul_adress', 'ek_gadr0', 'ek_gadr1', 'sbus_gch0', 'sbus_gch1', 'sbus_gmode0', 'sbus_gmode1',
     'wifi_auto_timeout', 'portb_role', 'portc_role', 'portb_baud', 'portc_baud', 'board', 'funk_id', 'funk_ch', 'funk_pwr', 'funk_rate',
-    'sport_poll0', 'sport_poll1', 'sport_src', 'leak_mode', 'leak_sec', 'leak_tid', 'leak_thr'];
+    'sport_poll0', 'sport_poll1', 'sport_src', 'leak_mode', 'leak_sec', 'leak_tid', 'leak_thr', 'leak_run'];
   function handle(m, path, q, b) {
     var r = common.handle(m, path, q, b); if (r) return r;
     if (path === '/api/status') return PST.json(withSample('GET /api/status', status()));
@@ -121,7 +128,7 @@ PST.register('mock_multiswitch', function (variant, ctx) {
     }
     if (path === '/api/output') {
       var p = body(b), x = c.out[p.ch]; if (!x) return PST.text('Not found', 404);
-      ['kanal', 'pwm', 'mode', 'kanal2', 'pwm2', 'mode2', 'kanal3', 'pwm3', 'mode3'].forEach(function (k) { if (p[k] != null) x[k] = parseInt(p[k], 10); });
+      ['kanal', 'pwm', 'mode', 'kanal2', 'pwm2', 'mode2', 'kanal3', 'pwm3', 'mode3', 'fs_mode', 'fs_pwm', 'lk_mode', 'lk_pwm'].forEach(function (k) { if (p[k] != null) x[k] = parseInt(p[k], 10); });
       if (p.name != null) x.name = String(p.name).slice(0, 16);
       return PST.json({ ok: true });
     }
@@ -135,6 +142,7 @@ PST.register('mock_multiswitch', function (variant, ctx) {
   function q(x) { var k = c.out[x].kanal; return k < 20 ? 0 : k < 40 ? 1 : k < 60 ? 2 : k < 88 ? 3 : 4; }
   function nr(x) { var k = c.out[x].kanal; return k < 20 ? k + 1 : k < 40 ? k - 19 : k < 60 ? k - 39 : k < 88 ? k - 79 : k - 87; }
   function setQN(x, qq, n) { var i = Math.max(0, n - 1); c.out[x].kanal = [Math.min(i, 7), 20 + Math.min(i, 15), 40 + Math.min(i, 15), 80 + Math.min(i, 7), 88 + Math.min(i, 7)][qq]; }
+  function pwmModus(x) { var p = c.out[x].pwm; return p >= 300 && p <= 315 ? 2 : (p >= 200 && p <= 207 ? 1 : 0); }   // v5.12
   function blink(x) { return (c.out[x].mode >> 8) & 0xFF ? 1 : 0; }
   var funkCfg = { get id() { return c.funk_id; }, set id(v) { c.funk_id = v; }, get ch() { return c.funk_ch; }, set ch(v) { c.funk_ch = v; },
     get pwr() { return c.funk_pwr; }, set pwr(v) { c.funk_pwr = v; }, get rate() { return c.funk_rate; }, set rate(v) { c.funk_rate = v; },
@@ -151,7 +159,11 @@ PST.register('mock_multiswitch', function (variant, ctx) {
       luaGetSelBlink: function () { return blink(outSel); },
       luaGetSelBlinkOn: function () { return ((c.out[outSel].mode >> 8) & 0xFF) || 10; },
       luaGetSelBlinkOff: function () { return (c.out[outSel].mode & 0xFF) || 10; },
-      luaGetSelPwmModus: function () { var p = c.out[outSel].pwm; return p >= 200 && p <= 207 ? 1 : 0; },
+      luaGetSelPwmModus: function () { return pwmModus(outSel); },
+      luaGetSelPwmKanal: function () { return pwmModus(outSel) === 2 ? c.out[outSel].pwm - 299 : 1; },   // v5.12
+      luaGetSelFsMode: function () { return c.out[outSel].fs_mode; }, luaGetSelFsPwm: function () { return c.out[outSel].fs_pwm; },
+      luaGetSelLkMode: function () { return c.out[outSel].lk_mode; }, luaGetSelLkPwm: function () { return c.out[outSel].lk_pwm; },
+      luaGetLeakRun: function () { return c.leak_run; },
       luaGetSelPwm: function () { return Math.min(255, c.out[outSel].pwm); }, luaGetTest: function () { return 0; },
       // bis v5.04 / V2: ein Ordner je Ausgang (Argument = Ausgang)
       luaGetQuelle: function (x) { return q(x); }, luaGetNr: function (x) { return nr(x); }, luaGetBlink: function (x) { return blink(x); },
@@ -172,7 +184,11 @@ PST.register('mock_multiswitch', function (variant, ctx) {
       luaSetSelBlink: function (a, v) { var o = c.out[outSel]; if (!v) o.mode = 0; else o.mode = (((o.mode >> 8) & 0xFF) || 10) << 8 | ((o.mode & 0xFF) || 10); },
       luaSetSelBlinkOn: function (a, v) { var o = c.out[outSel]; o.mode = (v << 8) | (o.mode & 0xFF); },
       luaSetSelBlinkOff: function (a, v) { var o = c.out[outSel]; o.mode = (o.mode & 0xFF00) | v; },
-      luaSetSelPwmModus: function (a, v) { var o = c.out[outSel]; if (v) { o.pwm = 200 + outSel; ekData |= 1 << outSel; } else if (o.pwm >= 200 && o.pwm <= 207) o.pwm = 255; },
+      luaSetSelPwmModus: function (a, v) { var o = c.out[outSel]; if (v === pwmModus(outSel)) return; if (v === 1) { if (boot.rc < 4) return; o.pwm = 200 + outSel; ekData |= 1 << outSel; } else if (v === 2) o.pwm = 300; else o.pwm = 255; },
+      luaSetSelPwmKanal: function (a, v) { if (pwmModus(outSel) === 2) c.out[outSel].pwm = 299 + Math.max(1, Math.min(16, v)); },   // v5.12
+      luaSetSelFsMode: function (a, v) { c.out[outSel].fs_mode = v; }, luaSetSelFsPwm: function (a, v) { c.out[outSel].fs_pwm = v; },
+      luaSetSelLkMode: function (a, v) { c.out[outSel].lk_mode = v; }, luaSetSelLkPwm: function (a, v) { c.out[outSel].lk_pwm = v; },
+      luaSetLeakRun: function (a, v) { c.leak_run = v; },
       luaSetSelPwm: function (a, v) { c.out[outSel].pwm = v; },
       luaSetSelTest: function (a, v) { if (v) ekData |= 1 << outSel; else ekData &= ~(1 << outSel); },
       luaSetQuelle: function (x, v) { setQN(x, v, nr(x)); }, luaSetNr: function (x, v) { setQN(x, q(x), v); },
@@ -199,8 +215,13 @@ PST.register('mock_multiswitch', function (variant, ctx) {
       luaViewBlinkTime: function (it, v) { if (!blink(it.arg)) v.hidden = true; },
       luaViewPwm: function (it, v) { var p = c.out[it.arg].pwm; if (p >= 200 && p <= 207) { v.min = v.max = v.value; v.hidden = true; } },
       luaViewSelBlinkTime: function (it, v) { if (!blink(outSel)) v.hidden = true; },
-      luaViewPwmModus: function (it, v) { if (boot.rc < 4) { v.type = 'info'; v.text = 'Festwert (SBUS)'; } },
-      luaViewSelPwm: function (it, v) { var p = c.out[outSel].pwm; if (p >= 200 && p <= 207) { v.min = v.max = v.value; v.hidden = true; } },
+      luaViewPwmModus: function (it, v) { if (boot.rc < 4) v.text = 'Festwert;(nur CRSF);RC-Kanal'; },
+      luaViewSelPwm: function (it, v) { if (pwmModus(outSel)) { v.min = v.max = v.value; v.hidden = true; } },
+      luaViewSelPwmKanal: function (it, v) { if (pwmModus(outSel) !== 2) v.hidden = true; },   // v5.12
+      luaViewSelFsPwm: function (it, v) { if (c.out[outSel].fs_mode < 2) v.hidden = true; },
+      luaViewSelLkMode: function (it, v) { if (!leakSel()) v.hidden = true; },
+      luaViewSelLkPwm: function (it, v) { var m = c.out[outSel].lk_mode; if (!leakSel() || m === 0 || m === 5) v.hidden = true; },
+      luaViewLeakRun: function (it, v) { if (!leakSel()) v.hidden = true; },
       luaShowUartFolder: function (it, v) { var R = ['Aus', 'CRSF', 'S.Port', 'GPS', 'Raw', 'Leck']; v.name = hasC ? 'UART B/C (' + R[c.portb_role] + ', ' + R[c.portc_role] + ')' : 'UART B (' + R[c.portb_role] + ')'; },
       luaViewBaud: function (it, v) { if (!(it.arg ? c.portc_role : c.portb_role)) v.hidden = true; },
       luaViewSport: function (it, v) { if (!hasB || !(c.portb_role === 2 || (hasC && c.portc_role === 2))) v.hidden = true; }
