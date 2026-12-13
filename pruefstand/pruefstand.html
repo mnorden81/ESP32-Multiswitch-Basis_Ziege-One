@@ -191,7 +191,7 @@ PST.common = function (o) {
   return {
     handle: function (m, path, q, body) {
       if (path === '/api/uartroles') return PST.json({ roles: [{ id: 0, name: 'Aus', baud: 0 }, { id: 1, name: 'CRSF', baud: 420000 },
-        { id: 2, name: 'S.Port', baud: 57600 }, { id: 3, name: 'GPS', baud: 1 }, { id: 4, name: 'Raw', baud: 115200 }],
+        { id: 2, name: 'S.Port', baud: 57600 }, { id: 3, name: 'GPS', baud: 1 }, { id: 4, name: 'Raw', baud: 115200 }, { id: 5, name: 'Leck', baud: 0 }],
         bauds: [1, 9600, 19200, 38400, 57600, 115200, 230400, 420000], auto: 1 });
       if (path === '/api/otaupdate') { PST.note('Firmware-Update simuliert: Modul würde jetzt neu starten.'); return PST.text('OK'); }
       if (path === '/api/backup/list') return PST.json({ ok: true, files: backups, free: 1048576 });
@@ -606,7 +606,7 @@ PST.register('mock_multiswitch', function (variant, ctx) {
     var j = {};
     ['rc_system', 'crsf_channel', 'einkanal_mode', 'modul_adress', 'ek_gadr0', 'ek_gadr1', 'sbus_gch0', 'sbus_gch1', 'sbus_gmode0', 'sbus_gmode1',
       'dnam', 'ssid', 'pass', 'ip', 'wifi_auto', 'wifi_auto_timeout', 'wifi_always_on'].forEach(function (k) { j[k] = c[k]; });
-    j.port_roles = 'Aus;CRSF;S.Port;GPS;Raw';
+    j.port_roles = 'Aus;CRSF;S.Port;GPS;Raw;Leck';   // wie uartRoleOptions() (RC_Common 1.8.0)
     j.portb_role = c.portb_role; j.portc_role = c.portc_role; j.portb_baud = c.portb_baud; j.portc_baud = c.portc_baud;
     j.has_portc = hasC; j.portc_dup = false; j.has_portb = hasB;
     j.board = c.board; j.board_select = variant === 'esp32';
