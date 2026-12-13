@@ -61,7 +61,7 @@ PST.register('mock_multiswitch', function (variant, ctx) {
     var j = {};
     ['rc_system', 'crsf_channel', 'einkanal_mode', 'modul_adress', 'ek_gadr0', 'ek_gadr1', 'sbus_gch0', 'sbus_gch1', 'sbus_gmode0', 'sbus_gmode1',
       'dnam', 'ssid', 'pass', 'ip', 'wifi_auto', 'wifi_auto_timeout', 'wifi_always_on'].forEach(function (k) { j[k] = c[k]; });
-    j.port_roles = 'Aus;CRSF;S.Port;GPS;Raw';
+    j.port_roles = 'Aus;CRSF;S.Port;GPS;Raw;Leck';   // wie uartRoleOptions() (RC_Common 1.8.0)
     j.portb_role = c.portb_role; j.portc_role = c.portc_role; j.portb_baud = c.portb_baud; j.portc_baud = c.portc_baud;
     j.has_portc = hasC; j.portc_dup = false; j.has_portb = hasB;
     j.board = c.board; j.board_select = variant === 'esp32';
