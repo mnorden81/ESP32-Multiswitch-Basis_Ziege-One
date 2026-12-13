@@ -72,7 +72,8 @@
 #include "src/RC_Common/factory_reset.h"   // v5.07
 #include "src/RC_Common/leak_sensor.h"     // v5.08
 
-constexpr uint16_t Version = 512; // 5.12 - CRSF Parameter Version Number
+constexpr uint16_t Version = 513; // 5.13 - CRSF Parameter Version Number
+// v5.13: Fix Lua-Puffer fuer lange Auswahlfelder (RC_Common 1.8.1).
 // v5.12: Failsafe je Ausgang (Aus/Halten/An/Blinken langsam/schnell/Blitz +
 //        PWM), Leck-Aktion je Ausgang (Pumpe/Warnlicht) mit Nachlauf, PWM-
 //        Quelle "Kanal 1-16" in Web und Lua waehlbar und auf 0-255 begrenzt,

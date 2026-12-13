@@ -6,6 +6,10 @@ Hardware und Grundlage der Firmware stammen von Der RC-Modellbauer (Ziege-One), 
 
 ## RC_Multiswitch (Basis und TXRX, ab v5.00)
 
+### v5.13 (RC_Common 1.8.1)
+- Gleiche Firmware wie RC-Multiswitch-ESP32-C3/-S3 v5.13: Fix Lua-Menü, die LiPo-Sensor-Felder (320 Byte) überschrieben beim Laden des Menüs den Speicher (Puffer 256 Byte). Puffer jetzt 512 Byte mit Längenprüfung.
+- Noch nicht auf Hardware getestet.
+
 ### v5.12 (RC_Common 1.8.0)
 - Gleiche Firmware wie RC-Multiswitch-ESP32-C3/-S3 v5.12: Failsafe je Ausgang bei Signalverlust (Aus, Halten, An, Blinken langsam/schnell, Blitz, mit eigenem PWM-Wert; Werkseinstellung Aus wie bisher), PWM-Quelle „RC-Kanal 1–16“ in Web-UI und Lua wählbar und auf 0–255 begrenzt, SBUS ohne Frames nach 1 s statt 10 s im Failsafe. Lua 48–50 (Ordner Ausgaenge).
 - Die Leck-Aktion je Ausgang (Lua 51–53) bleibt auf Basis und TXRX ausgeblendet, weil es keinen UART B/C für den Leckagesensor gibt.
