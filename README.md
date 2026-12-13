@@ -8,6 +8,8 @@ Das Modul empfängt Schaltbefehle über CRSF (ExpressLRS/TBS Crossfire, bidirekt
 - Mehrere Module am selben Empfänger (WM-Multiswitch-Protokoll, eigene CRSF-Adresse je Modul)
 - OTA-Update per WLAN, WLAN-Failsafe, Konfiguration als JSON sichern/laden
 - ab v3: zusätzliche Kanalquellen MKan1/MKan2 und bis zu 3 Konfigurationen je Ausgang
+- Failsafe je Ausgang (ab v5.12): bei Signalverlust Aus, Halten, An oder Blinken (langsam, schnell, Blitz) mit eigenem PWM-Wert. PWM-Quelle wahlweise Festwert, MWprop (Widget) oder RC-Kanal 1–16 (Poti/Schieber).
+- Tipp: Alle Module haben im WLAN dieselbe Adresse 192.168.1.1. Fehlen nach einem Update oder Modulwechsel Einstellungen in der Weboberfläche (z. B. die Leck-Zeilen), hat der Browser noch eine alte Datei zwischengespeichert: Seite mit **Strg+F5** neu laden.
 - Werkseinstellung (ab v5.07) über die Web-UI (Reiter WiFi) oder den Lua-Ordner „Werkseinstellung“, mit Rückhol-Kopie. Basis und TXRX haben keine BOOT-Taste, das WLAN geht dort über GPIO 13 beim Einschalten an.
 - Fertige Firmware: [PiperPilot Web-Flasher](https://mnorden81.github.io/PiperPilot-Web-Flasher/), Modul „RC-Multiswitch“, Board „ESP32 (Basis/TXRX)“.
 
