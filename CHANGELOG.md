@@ -6,6 +6,10 @@ Hardware und Grundlage der Firmware stammen von Der RC-Modellbauer (Ziege-One), 
 
 ## RC_Multiswitch (Basis und TXRX, ab v5.00)
 
+### v5.14 (RC_Common 1.8.1)
+- Gleiche Firmware wie RC-Multiswitch-ESP32-C3/-S3 v5.14: alte Versionshinweise („NEU v2.00“, „v4.06:“) aus den Kartentiteln entfernt, leere Funktion `saveRc()` und Alias `AP_IP_STR` raus. Funktion unverändert.
+- Noch nicht auf Hardware getestet.
+
 ### v5.13 (RC_Common 1.8.1)
 - Gleiche Firmware wie RC-Multiswitch-ESP32-C3/-S3 v5.13: Fix Lua-Menü, die LiPo-Sensor-Felder (320 Byte) überschrieben beim Laden des Menüs den Speicher (Puffer 256 Byte). Puffer jetzt 512 Byte mit Längenprüfung.
 - Auf Hardware getestet (13.12.2026).

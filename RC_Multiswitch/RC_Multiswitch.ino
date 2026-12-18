@@ -72,7 +72,8 @@
 #include "src/RC_Common/factory_reset.h"   // v5.07
 #include "src/RC_Common/leak_sensor.h"     // v5.08
 
-constexpr uint16_t Version = 513; // 5.13 - CRSF Parameter Version Number
+constexpr uint16_t Version = 514; // 5.14 - CRSF Parameter Version Number
+// v5.14: Alte Reste raus (Kartentitel "NEU v2.00", leeres saveRc(), Alias AP_IP_STR).
 // v5.13: Fix Lua-Puffer fuer lange Auswahlfelder (RC_Common 1.8.1).
 // v5.12: Failsafe je Ausgang (Aus/Halten/An/Blinken langsam/schnell/Blitz +
 //        PWM), Leck-Aktion je Ausgang (Pumpe/Warnlicht) mit Nachlauf, PWM-
@@ -284,7 +285,6 @@ uint16_t Data                = 0;
 char        g_wifi_ssid[33]     = "MultiSwitch";
 char        g_wifi_pass[64]     = "123456789";
 char        g_wifi_ip[16]       = "192.168.1.1";   // konfigurierbare AP-IP
-const char* AP_IP_STR           = g_wifi_ip;        // Alias fuer Abwaertskompatibilitaet
 char        g_device_name[24]   = "MultiSwitch";    // NEU V1.4: Geraetename im TBS Agent / LUA
 
 // ======== WLAN-Auto-Failsafe (NEU v2.00, Default AN seit v2.01) ========
@@ -1473,7 +1473,7 @@ void setup() {
 
     Serial.printf("RC-Multiswitch %s v%d.%02d\n", boardName(), Version / 100, Version % 100);
     Serial.printf("SSID: %s\n", g_wifi_ssid);
-    Serial.printf("IP:   %s\n", AP_IP_STR);
+    Serial.printf("IP:   %s\n", g_wifi_ip);
 }
 
 // ======== Loop ==================================================
