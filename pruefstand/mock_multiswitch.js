@@ -92,7 +92,12 @@ PST.register('mock_multiswitch', function (variant, ctx) {
       ports: { b: hasB ? (c.portb_role ? 'aktiv' : 'aus') : 'nicht vorhanden', c: hasC ? (c.portc_role ? 'aktiv' : 'aus') : 'nicht vorhanden', has_c: hasC, c_dup: false },
       wifi_ap_active: apActive, funk: common.funkSummary() };
     if (c.portb_role === 2 || c.portc_role === 2) {
-      j.ports.sport = [{ online: true, cells: 3, total: 11.82, min: 3.93 }]; j.ports.sport_polls = 1200; j.ports.sport_bytes = 9600; j.ports.sport_frames = 400; j.ports.sport_crc = 0;
+      j.ports.sport = [{ id: 2, online: true, cells: 3, total: 11.82, min: 3.93 }, { id: 3, online: true, cells: 3, total: 11.79, min: 3.92 }];
+      // v5.15: S.Port komplett (Beispiel: 2 FLVSS + GPS-Koordinator an einer Leitung)
+      j.ports.sport_bus = { gps: { lat: 51.2277, lon: 6.7735, alt: 38, kmh: 4.2, crs: 87.5 }, sats: 9 };
+      j.ports.sport_scan = { polls: 900, ids: [{ id: 2, poll: 'A1', age: 40, frames: 310, d: [['0300', 310, '0C4D3122']] },
+        { id: 3, poll: '22', age: 70, frames: 305, d: [['0300', 305, '0C4A3122']] },
+        { id: 4, poll: '83', age: 90, frames: 120, d: [['0800', 60, '1E9F4B40'], ['0410', 15, '0000005B']] }] }; j.ports.sport_polls = 1200; j.ports.sport_bytes = 9600; j.ports.sport_frames = 400; j.ports.sport_crc = 0;
     }
     var lk = leak.status(); if (lk) j.ports.leak = lk;   // v5.08: Rolle Leck (aktiv nach Neustart)
     if (c.portb_role === 3 || c.portc_role === 3) j.ports.gps = { fix: true, sats: 9, kmh: 12.4 };

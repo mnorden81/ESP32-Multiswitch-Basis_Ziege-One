@@ -6,6 +6,11 @@ Hardware und Grundlage der Firmware stammen von Der RC-Modellbauer (Ziege-One), 
 
 ## RC_Multiswitch (Basis und TXRX, ab v5.00)
 
+### v5.15 (RC_Common 1.9.3)
+- Gleiche Firmware wie RC-Multiswitch-ESP32-C3/-S3 v5.15: RC_Common 1.9.3 mit S.Port wie bei FrSky und Fix Lua-Menü (CRSF_ESP32 1.2.3: große Ordner in Chunks, sonst Neustart-Schleife beim Laden des Lua).
+- Basis und TXRX haben keinen UART B/C, der S.Port-Teil ist hier also ohne Wirkung; wirksam ist der Lua-Fix.
+- Noch nicht auf Hardware getestet.
+
 ### v5.14 (RC_Common 1.8.1)
 - Gleiche Firmware wie RC-Multiswitch-ESP32-C3/-S3 v5.14: alte Versionshinweise („NEU v2.00“, „v4.06:“) aus den Kartentiteln entfernt, leere Funktion `saveRc()` und Alias `AP_IP_STR` raus. Funktion unverändert.
 - Noch nicht auf Hardware getestet.
