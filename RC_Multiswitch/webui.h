@@ -54,7 +54,6 @@ extern char          g_wifi_pass[64];
 extern char          g_wifi_ip[16];
 extern char          g_device_name[24];   // NEU V1.4
 extern const uint16_t Version;            // Firmware-Version (z.B. 140 = v1.4)
-extern const char*   AP_IP_STR;
 extern uint8_t       wm_prop_value[8];   // NEU v0.14
 extern void          storageSave();
 extern void          nvsSave();
@@ -520,7 +519,7 @@ main{max-width:560px;margin:0 auto;padding:20px 14px 60px}
       <button class="btn btn-primary" style="margin-top:8px" onclick="saveWifi()">Speichern &amp; Neustart</button>
     </div>
     <div class="card">
-      <div class="card-title">WLAN dauerhaft aktiv (empfohlen, NEU v2.02)</div>
+      <div class="card-title">WLAN dauerhaft aktiv (empfohlen)</div>
       <div class="row"><label>Dauerhaft an</label>
         <select id="sel-wifi-always" onchange="onWifiAlwaysOnChange()">
           <option value="0">Aus</option>
@@ -530,7 +529,7 @@ main{max-width:560px;margin:0 auto;padding:20px 14px 60px}
       <span style="color:var(--sub);font-size:12px;display:block">Schaltet den Access Point beim Booten immer ein und nie wieder aus - unabh&auml;ngig vom Auto-Failsafe unten. Wirkt erst nach dem n&auml;chsten Neustart. Default AN.</span>
     </div>
     <div class="card">
-      <div class="card-title">WLAN jetzt (NEU v2.00)</div>
+      <div class="card-title">WLAN jetzt</div>
       <div class="row"><label>Access Point</label>
         <span id="wifi-ap-state" style="font-weight:600">–</span>
         <button class="btn btn-ghost btn-sm" onclick="toggleWifi(true)">Einschalten</button>
@@ -569,10 +568,10 @@ main{max-width:560px;margin:0 auto;padding:20px 14px 60px}
         </div>
       </div>
       <div id="fb-status" style="font-size:12px;margin-bottom:6px"></div>
-      <span style="color:var(--sub);font-size:12px;display:block">v4.06: Sichert dieselben Daten im Flash des Moduls &ndash; ohne PC oder Handy-Datei. Es bleiben die letzten 5 eigenen Sicherungen und 3 automatische (vor jedem Import und Firmware-Update). &Uuml;bersteht Flashen und OTA, nicht aber &bdquo;Erase All Flash&ldquo; oder ein anderes Partitionsschema &ndash; f&uuml;r den Ernstfall zus&auml;tzlich als Datei exportieren.</span>
+      <span style="color:var(--sub);font-size:12px;display:block">Sichert dieselben Daten im Flash des Moduls &ndash; ohne PC oder Handy-Datei. Es bleiben die letzten 5 eigenen Sicherungen und 3 automatische (vor jedem Import und Firmware-Update). &Uuml;bersteht Flashen und OTA, nicht aber &bdquo;Erase All Flash&ldquo; oder ein anderes Partitionsschema &ndash; f&uuml;r den Ernstfall zus&auml;tzlich als Datei exportieren.</span>
     </div>
     <div class="card" id="c-ota">
-      <div class="card-title">Firmware-Update (OTA, NEU v2.00)</div>
+      <div class="card-title">Firmware-Update (OTA)</div>
       <span style="color:var(--sub);font-size:12px;display:block;margin-bottom:8px">Spielt eine mit der Arduino-IDE gebaute .bin-Datei direkt per WLAN auf – Ausbauen und USB-Flashen ist damit nicht mehr n&ouml;tig. Setzt eine OTA-f&auml;hige Partitionstabelle voraus (siehe README).</span>
       <button class="btn btn-ghost btn-sm" onclick="document.getElementById('ota-file').click()">&#8679; Firmware-Datei w&auml;hlen (.bin)</button>
       <input type="file" id="ota-file" accept=".bin,application/octet-stream" style="display:none" onchange="uploadOtaFile(this.files[0])">
@@ -592,7 +591,7 @@ main{max-width:560px;margin:0 auto;padding:20px 14px 60px}
       <div id="debug-body" class="mono" style="line-height:1.8"></div>
     </div>
     <div class="card">
-      <div class="card-title">CRSF-Diagnose (NEU v2.00)</div>
+      <div class="card-title">CRSF-Diagnose</div>
       <div id="crsf-diag-body" class="mono" style="line-height:1.8"></div>
     </div>
     <div class="card">
@@ -1210,7 +1209,6 @@ async function onMkanChange(g){
   await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify(body)});
 }
-async function saveRc(){} // nicht mehr per Button benoetigt
 async function saveWifi(){
   const ip=$('inp-ip').value.trim();
   await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},
