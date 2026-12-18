@@ -1427,9 +1427,13 @@ async function pollDebug(){
     if(p.c_dup) ph2+='<b style="color:#c00">UART C aus: gleiche Rolle wie UART B</b><br>';
     if(p.sport){
       p.sport.forEach((s,i)=>{
-        ph2+=`LiPo ${i+1}: `+(s.online?`${s.cells}S, ${s.total.toFixed(2)} V, min. Zelle ${s.min.toFixed(2)} V`:'keine Antwort')+'<br>';
+        ph2+=`LiPo ${i+1}`+(s.id?` (ID ${s.id})`:'')+': '+(s.online?`${s.cells}S, ${s.total.toFixed(2)} V, min. Zelle ${s.min.toFixed(2)} V`:'keine Antwort')+'<br>';
       });
       ph2+=`S.Port Polls: ${p.sport_polls}, Bytes: ${p.sport_bytes}, Frames: ${p.sport_frames}, CRC-Fehler: ${p.sport_crc}<br>`;
+      // v5.15: weitere S.Port-Werte (GPS, Vario, FAS ...) und Bus-Scan, Zeilen aus rc_common.js
+      rcSportBusRows(p.sport_bus).forEach(r=>{ph2+=`S.Port ${r[0]}: ${r[1]}<br>`;});
+      const sr=rcSportScanRows(p.sport_scan);
+      if(sr.length){ph2+='S.Port Bus-Scan:<br>';sr.forEach(r=>{ph2+=`&nbsp;&nbsp;${r[0]}: ${r[1]}<br>`;});}
     }
     if(p.leak){   // v5.08
       const l=p.leak;
@@ -1588,9 +1592,12 @@ static void handleStatus() {
     j += "\"c_dup\":" + String(g_ports[1].duplicate ? "true" : "false");
     if (sportLipoIsActive()) {
         j += ",\"sport\":[";
+        // v5.15: Pack 1/2 immer, Pack 3-6 nur wenn ein weiterer FLVSS erkannt wurde
         for (int i = 0; i < SPORT_NUM_SENSORS; i++) {
+            if (i >= 2 && !sportPackPoll(i)) continue;
             if (i) j += ",";
-            j += "{\"online\":" + String(lipoSensor[i].online ? "true" : "false");
+            j += "{\"id\":" + String(sportPollToIndex(sportPackPoll(i)) + 1);
+            j += ",\"online\":" + String(lipoSensor[i].online ? "true" : "false");
             j += ",\"cells\":" + String(lipoSensor[i].cellCount);
             j += ",\"total\":" + String(lipoSensor[i].totalVoltage, 2);
             j += ",\"min\":"   + String(lipoSensor[i].minCell, 2) + "}";
@@ -1599,6 +1606,8 @@ static void handleStatus() {
         j += ",\"sport_bytes\":"  + String(sportGetRawBytesRx());
         j += ",\"sport_frames\":" + String(sportGetValidFrames());
         j += ",\"sport_crc\":"    + String(sportGetCrcErrors());
+        j += ",\"sport_bus\":"    + sportBusJson();    // v5.15: S.Port komplett (RC_Common 1.9.x)
+        j += ",\"sport_scan\":"   + sportScanJson();
     }
     if (leakIsActive()) j += "," + leakStatusJson();   // v5.08: Leckagesensor (RC_Common)
     if (gpsIsActive()) {
