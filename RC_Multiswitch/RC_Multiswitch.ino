@@ -60,7 +60,7 @@
 #include "src/RC_Common/CRSF_ESP32/crsf_esp32.h"
 #include "src/RC_Common/uart_roles.h"
 #include "src/RC_Common/uart_ports.h"
-#include "src/RC_Common/sport_lipo.h"
+#include "src/RC_Common/sport_bus.h"
 #include "src/RC_Common/gps_speed.h"
 #include "src/RC_Common/lua_menu.h"
 #include "src/RC_Common/settings_common.h"
@@ -72,7 +72,7 @@
 #include "src/RC_Common/factory_reset.h"   // v5.07
 #include "src/RC_Common/leak_sensor.h"     // v5.08
 
-constexpr uint16_t Version = 516; // 5.16 - CRSF Parameter Version Number
+constexpr uint16_t Version = 517; // 5.17 - CRSF Parameter Version Number
 // v5.14: Alte Reste raus (Kartentitel "NEU v2.00", leeres saveRc(), Alias AP_IP_STR).
 // v5.13: Fix Lua-Puffer fuer lange Auswahlfelder (RC_Common 1.8.1).
 // v5.12: Failsafe je Ausgang (Aus/Halten/An/Blinken langsam/schnell/Blitz +
@@ -202,7 +202,7 @@ static constexpr uint8_t UART_PORT_COUNT = 1;
 UartPort g_ports[2] = {};
 // v5.06: S.Port LiPo-Sensoren (RC_Common 1.6.0). Poll-Bytes der zwei
 // FLVSS (Physical ID) und Index der Zellen-Quelle (0 = Quelle 1+2). Wirken
-// sofort, sport_lipo liest sie live. NVS spid0/spid1/spsrc.
+// sofort, sport_bus liest sie live. NVS spid0/spid1/spsrc.
 uint8_t  g_sport_poll[2] = {SPORT_POLL_DEFAULT[0], SPORT_POLL_DEFAULT[1]};
 uint8_t  g_sport_src     = 0;
 // v5.08: Leckagesensor (Rolle Leck). NVS lkmode/lksec/lktid, wirkt sofort.

@@ -6,6 +6,10 @@ Hardware und Grundlage der Firmware stammen von Der RC-Modellbauer (Ziege-One), 
 
 ## RC_Multiswitch (Basis und TXRX, ab v5.00)
 
+### v5.17 (RC_Common 1.10.1)
+- Gleiche Firmware wie RC-Multiswitch-ESP32-C3/-S3 v5.17: aufgeräumt ohne neue Funktion (RC_Common 1.10.1: ungenutzter CRSF-Code entfernt, S.Port-Datei heißt `sport_bus`), Hilfetext zu „LiPo Sensor 1/2“ angepasst.
+- Noch nicht auf Hardware getestet.
+
 ### v5.16 (RC_Common 1.10.0)
 - Gleiche Firmware wie RC-Multiswitch-ESP32-C3/-S3 v5.16: Funk mit Bündeln, ELRS-Link-Status und Selbstheilung (RC_Common 1.10.0, Ideen aus Wilhelm Meiers ESP-NOW v5), abwärtskompatibel.
 - Ohne Funk-Rolle ändert sich nichts. Noch nicht auf Hardware getestet.

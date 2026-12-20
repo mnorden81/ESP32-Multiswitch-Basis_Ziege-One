@@ -469,7 +469,7 @@ main{max-width:560px;margin:0 auto;padding:20px 14px 60px}
       <div class="row"><label>LiPo Quelle</label>
         <select id="sel-sport-src" onchange="onSportChange()"></select>
       </div>
-      <span style="color:var(--sub);font-size:12px;display:block;margin-top:6px">FrSky FLVSS ab Werk: ID 2 (A1). Ein zweiter Sensor am selben Kabel braucht eine andere ID (z.&nbsp;B. ID 3). LiPo Quelle: Nummer der Zellspannungen im Sender (Sensor 1 und 2). Haben mehrere Module LiPo-Sensoren, jedem Modul eine eigene Quelle geben. Wirkt sofort.</span>
+      <span style="color:var(--sub);font-size:12px;display:block;margin-top:6px">FrSky FLVSS ab Werk: ID 2 (A1). Jeder Sensor am selben Kabel braucht eine eigene ID. LiPo Sensor 1/2 legt fest, welcher Sensor Pack 1 und Pack 2 wird; weitere FLVSS findet das Modul selbst (Pack 3 bis 6). LiPo Quelle: Nummer der Zellspannungen von Pack 1 im Sender, die weiteren Packs zählen hoch. Haben mehrere Module LiPo-Sensoren, jedem Modul eine eigene Quelle geben. Wirkt sofort.</span>
       </div>
       <div id="leak-rows" style="display:none"></div><!-- v5.08: Leckagesensor, Zeilen aus rc_common.js (rcLeakRows) -->
       <span style="color:var(--yellow);font-size:12px;display:none;margin-top:6px" id="portc-dup">UART C ist aus: S.Port, GPS und Raw laufen nur auf einem Port.</span>
