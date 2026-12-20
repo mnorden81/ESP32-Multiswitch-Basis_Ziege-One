@@ -6,6 +6,10 @@ Hardware und Grundlage der Firmware stammen von Der RC-Modellbauer (Ziege-One), 
 
 ## RC_Multiswitch (Basis und TXRX, ab v5.00)
 
+### v5.16 (RC_Common 1.10.0)
+- Gleiche Firmware wie RC-Multiswitch-ESP32-C3/-S3 v5.16: Funk mit Bündeln, ELRS-Link-Status und Selbstheilung (RC_Common 1.10.0, Ideen aus Wilhelm Meiers ESP-NOW v5), abwärtskompatibel.
+- Ohne Funk-Rolle ändert sich nichts. Noch nicht auf Hardware getestet.
+
 ### v5.15 (RC_Common 1.9.3)
 - Gleiche Firmware wie RC-Multiswitch-ESP32-C3/-S3 v5.15: RC_Common 1.9.3 mit S.Port wie bei FrSky und Fix Lua-Menü (CRSF_ESP32 1.2.3: große Ordner in Chunks, sonst Neustart-Schleife beim Laden des Lua).
 - Basis und TXRX haben keinen UART B/C, der S.Port-Teil ist hier also ohne Wirkung; wirksam ist der Lua-Fix.
