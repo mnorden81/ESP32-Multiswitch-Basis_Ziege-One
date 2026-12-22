@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <WiFi.h>
 #include <WebServer.h>
+#include "src/RC_Common/wifi_ap.h"   // RC_Common 1.10.2: DHCP ohne Router, Seite mit Zeitlimit
 
 // ============================================================
 //  Forward-Deklarationen
@@ -2029,6 +2030,7 @@ void webui_enableAP() {
     // v5.01: mit Funk auf dessen Kanal (ein Funkteil fuer beides)
     WiFi.softAP(g_wifi_ssid, g_wifi_pass, funk.active() ? funk.channel() : 1);
     funk.wifiChanged();
+    rcApDhcpOhneRouter();   // RC_Common 1.10.2: Windows trennt sonst nach einigen Minuten
     g_apActive = true;
     Serial.printf("AP gestartet (Heap frei: %u Bytes), IP: %s\n",
                   (unsigned)ESP.getFreeHeap(), WiFi.softAPIP().toString().c_str());
@@ -2069,7 +2071,7 @@ void webui_init() {
         webui_enableAP();
     }
 #endif
-    webServer.on("/",            HTTP_GET,  []{ webServer.send_P(200,"text/html",WEBUI_HTML); });
+    webServer.on("/",            HTTP_GET,  []{ rcSendPage(webServer,"text/html",(const uint8_t*)WEBUI_HTML,strlen(WEBUI_HTML)); });   // RC_Common 1.10.2: 3 s Zeitlimit
     webServer.on("/api/status",  HTTP_GET,  handleStatus);
     webServer.on("/api/config",  HTTP_GET,  handleConfig);
     webServer.on("/api/config",  HTTP_POST, handleConfig);

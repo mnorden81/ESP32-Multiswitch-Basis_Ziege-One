@@ -6,6 +6,11 @@ Hardware und Grundlage der Firmware stammen von Der RC-Modellbauer (Ziege-One), 
 
 ## RC_Multiswitch (Basis und TXRX, ab v5.00)
 
+### v5.18 (RC_Common 1.10.2)
+- **WLAN bleibt am Windows-Laptop verbunden (RC_Common 1.10.2):** Das Modul meldet sich beim Verbinden nicht mehr als Router (DHCP ohne Gateway und DNS). Vorher trug Windows 10/11 das Modul als Weg ins Internet ein und trennte nach einigen Minuten, erst Neuverbinden half.
+- **Kein langer Hänger mehr, wenn ein Gerät aus dem WLAN fällt:** Die Hauptseite wird mit 3 s Zeitlimit gesendet (vorher bis zu 17 s Stillstand, `errno 11` im Log).
+- Gleicher Fix wie Sound-Basis v7.46, dort auf Hardware getestet. In diesem Modul noch nicht auf Hardware getestet.
+
 ### v5.17 (RC_Common 1.10.1)
 - Gleiche Firmware wie RC-Multiswitch-ESP32-C3/-S3 v5.17: aufgeräumt ohne neue Funktion (RC_Common 1.10.1: ungenutzter CRSF-Code entfernt, S.Port-Datei heißt `sport_bus`), Hilfetext zu „LiPo Sensor 1/2“ angepasst.
 - Noch nicht auf Hardware getestet.
