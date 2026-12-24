@@ -568,7 +568,7 @@ PST.assign = function (dst, src) {
 PST.register('mock_multiswitch', function (variant, ctx) {
   var K = ctx.variant.consts || {};
   var chip = variant === 'v2' ? 'esp32' : variant;   // 's3' | 'c3' | 'esp32' | 'v2' (MultiSwitch_ESP32 V2)
-  var RC_NAMES = ['FrSky', 'FlySky', 'ELRS SBUS', 'Hott', 'ELRS CRSF', 'CRSF + Funk', 'CRSF aus Funk'];
+  var RC_NAMES = ['FrSky', 'FlySky', 'ELRS SBUS', 'Hott', 'ELRS CRSF', 'CRSF + Funk', 'CRSF aus Funk', 'CRSF aus WM-Master'];
   var names = (K.Ausgang_Name || []).slice();
   for (var n = names.length; n < 8; n++) names.push('Ausgang ' + (n + 1));
   function fresh() {
@@ -647,7 +647,7 @@ PST.register('mock_multiswitch', function (variant, ctx) {
         kanal2: o.kanal2, pwm2: o.pwm2, mode2: o.mode2, kanal3: o.kanal3, pwm3: o.pwm3, mode3: o.mode3,
         fs_mode: o.fs_mode, fs_pwm: o.fs_pwm, lk_mode: o.lk_mode, lk_pwm: o.lk_pwm };   // v5.12
     });
-    var j = { version: verText(), bus_ok: boot.rc !== 6, rc_system: boot.rc, rc_system_name: RC_NAMES[boot.rc] || '?', rc_system_boot: boot.rc,
+    var j = { version: verText(), bus_ok: boot.rc < 6, rc_system: boot.rc, rc_system_name: RC_NAMES[boot.rc] || '?', rc_system_boot: boot.rc,
       einkanal_data_hex: ('0' + ekData.toString(16).toUpperCase()).slice(-2), outputs: outs,
       leak_role: leakSel(), leak_run: c.leak_run, leak_act: false,   // v5.12
       channels: ch, wm_prop: [0, 0, 0, 0, 0, 0, 0, 0],
