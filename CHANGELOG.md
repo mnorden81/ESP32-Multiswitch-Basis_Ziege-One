@@ -6,6 +6,16 @@ Hardware und Grundlage der Firmware stammen von Der RC-Modellbauer (Ziege-One), 
 
 ## RC_Multiswitch (Basis und TXRX, ab v5.00)
 
+### v5.19 (RC_Common 1.11.0)
+- **Neu: Teilnehmer am ESP-NOW-Master von Wilhelm Meier (RC_Common 1.11.0):** RC-System 7 „CRSF aus WM-Master“ (Lua: Funk, Betrieb „Funk (WM-Master)“). Ein ELRS-Empfänger mit Wilhelms ELRS-Fork (`-DWMESPNOW`, Protokoll v5) ist selbst der Master und schickt Kanäle, Lua und Schaltbefehle per ESP-NOW direkt an das Modul, ohne Kabel und ohne CRSF-Link. Bis zu 4 Module je Master.
+  - Im WebUI (Reiter RC-System, Karte Funk) die **ELRS-Bindephrase** wie beim Empfänger eintragen. Das Modul rechnet daraus die Bindungs-UID (MD5 wie ELRS) und speichert nur die UID.
+  - Den WLAN-Kanal des Masters sucht das Modul selbst (Kanal 1 bis 13, Start mit dem eingestellten Kanal, Vorgabe beim Master ist Kanal 1). Solange jemand am WLAN des Moduls hängt, wird nicht gesucht.
+  - Abfrage und Antwort laufen in einer eigenen Task: die Antwort geht 200 µs nach jeder Abfrage (alle 10 ms) raus. Meldet der Master „ELRS-Link weg“ oder kommt 100 ms nichts, gibt das Modul keine Kanäle mehr aus und geht in seinen Failsafe. Bleibt die Sende-Quittung 100 ms aus, startet ESP-NOW neu.
+  - Reiter Funk zeigt Master, Platz (Alias 0xD0 bis 0xD3), Abfragen pro Sekunde, RSSI, ELRS-Link und UID. Lua „Verbindung“: „suche Master, K…“ bzw. „Platz 1 K1 ok“.
+  - Rückkanal (Lua-Menü, Telemetrie) wie beim Teilnehmer abschaltbar. Frames an den Empfänger (0xEC) und die Platz-Aliase sind für Wilhelms eigene Slaves und werden verworfen; das Lua-Menü des Moduls erscheint unter seiner eigenen Adresse.
+- Pilot 2 (nach dem ersten Test: Master gefunden, Anmeldung kam nie an): Funk sendet wie Wilhelms Master und Slaves mit 6 Mbit/s. Mit der Standardrate 1 Mbit/s war die Anmeldung zu lang für das 1,6-ms-Fenster des Masters. Reiter Funk zeigt beim Anmelden die Zahl der gesendeten Anmeldungen und verpassten Sendefenster.
+- Unser eigener Funk (Zentrale/Teilnehmer) bleibt unverändert. Host-Tests mit Paketen wie in Wilhelms `EspNowProtocol.cpp`. **Pilot, noch nicht auf Hardware getestet.**
+
 ### v5.18 (RC_Common 1.10.2)
 - **WLAN bleibt am Windows-Laptop verbunden (RC_Common 1.10.2):** Das Modul meldet sich beim Verbinden nicht mehr als Router (DHCP ohne Gateway und DNS). Vorher trug Windows 10/11 das Modul als Weg ins Internet ein und trennte nach einigen Minuten, erst Neuverbinden half.
 - **Kein langer Hänger mehr, wenn ein Gerät aus dem WLAN fällt:** Die Hauptseite wird mit 3 s Zeitlimit gesendet (vorher bis zu 17 s Stillstand, `errno 11` im Log).

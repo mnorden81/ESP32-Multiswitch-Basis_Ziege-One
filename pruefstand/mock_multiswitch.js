@@ -15,7 +15,7 @@ PST.register('mock_multiswitch', function (variant, ctx) {
       dnam: 'MultiSwitch', ssid: 'MultiSwitch', pass: '123456789', ip: '192.168.4.1',
       wifi_auto: true, wifi_auto_timeout: 60, wifi_always_on: true,
       portb_role: 1, portc_role: 1, portb_baud: 420000, portc_baud: 420000,
-      board: 0, funk_id: 1, funk_ch: 1, funk_pwr: 20, funk_rate: 10, funk_back: true,
+      board: 0, funk_id: 1, funk_ch: 1, funk_pwr: 20, funk_rate: 10, funk_back: true, funk_uid: '',
       led_rgb: true,
       sport_poll0: 0xA1, sport_poll1: 0x22, sport_src: 0,   // v5.06
       leak_mode: 0, leak_sec: 3, leak_tid: 5, leak_thr: 4,   // v5.08/v5.10
@@ -53,7 +53,8 @@ PST.register('mock_multiswitch', function (variant, ctx) {
   function verText() { return 'v' + ctx.variant.version + (variant === 'v2' ? '' : ' ' + boardName()); }
   var common = PST.common({
     name: function () { return c.dnam; }, addr: function () { return c.modul_adress; },
-    funkRole: function () { return boot.rc === 5 ? 'Zentrale' : (boot.rc === 6 ? 'Teilnehmer' : null); },
+    funkRole: function () { return boot.rc === 5 ? 'Zentrale' : (boot.rc === 6 ? 'Teilnehmer' : (boot.rc === 7 ? 'WM-Teilnehmer' : null)); },
+    funkUid: function () { return c.funk_uid; },   // v5.19
     funkCfg: function () { return { id: c.funk_id, ch: c.funk_ch, pwr: c.funk_pwr, rate: c.funk_rate, back: c.funk_back }; },
     backupData: function () { return config(); }
   });
@@ -70,6 +71,7 @@ PST.register('mock_multiswitch', function (variant, ctx) {
     j.leak_mode = c.leak_mode; j.leak_sec = c.leak_sec; j.leak_tid = c.leak_tid; j.leak_thr = c.leak_thr;   // v5.08
     j.leak_run = c.leak_run;   // v5.12
     j.funk_id = c.funk_id; j.funk_ch = c.funk_ch; j.funk_pwr = c.funk_pwr; j.funk_rate = c.funk_rate; j.funk_back = c.funk_back;
+    j.funk_uid = c.funk_uid;   // v5.19
     return j;
   }
   function status() {
@@ -122,6 +124,11 @@ PST.register('mock_multiswitch', function (variant, ctx) {
       var d = body(b);
       NUMKEYS.forEach(function (k) { if (d[k] != null) c[k] = parseInt(d[k], 10); });
       if (d.leak_test != null) leak.test(+d.leak_test);   // v5.08
+      if (d.funk_phrase) {   // v5.19: im Modul MD5 wie ELRS; hier nur fuer das Beispiel
+        var h = 0; for (var i = 0; i < d.funk_phrase.length; i++) h = (h * 31 + d.funk_phrase.charCodeAt(i)) >>> 0;
+        c.funk_uid = d.funk_phrase === 'Meine Bindphrase' ? '8f:34:b8:30:45:7a'
+          : [h >>> 24, (h >>> 16) & 255, (h >>> 8) & 255, h & 255, 0x45, 0x7a].map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join(':');
+      }
       ['wifi_auto', 'wifi_always_on', 'funk_back'].forEach(function (k) { if (d[k] != null) c[k] = d[k] === true || d[k] === 'true' || d[k] === 1; });
       ['dnam', 'ssid', 'pass', 'ip'].forEach(function (k) { if (d[k] != null) c[k] = String(d[k]); });
       return PST.json({ ok: true });
@@ -231,7 +238,7 @@ PST.register('mock_multiswitch', function (variant, ctx) {
       luaViewBaud: function (it, v) { if (!(it.arg ? c.portc_role : c.portb_role)) v.hidden = true; },
       luaViewSport: function (it, v) { if (!hasB || !(c.portb_role === 2 || (hasC && c.portc_role === 2))) v.hidden = true; }
     }
-  }, factory.lua, leak.lua, PST.funkLua(funkCfg, function () { return c.rc_system >= 5 ? c.rc_system - 4 : 0; }, function (v) { c.rc_system = 4 + Math.min(v, 2); }));
+  }, factory.lua, leak.lua, PST.funkLua(funkCfg, function () { return c.rc_system >= 5 ? c.rc_system - 4 : 0; }, function (v) { c.rc_system = 4 + Math.min(v, 3); }));
   return {
     handle: handle, get: lua.get, set: lua.set, views: lua.views, factory: fdef,
     deviceName: function () { return c.dnam + '@' + c.modul_adress; },
