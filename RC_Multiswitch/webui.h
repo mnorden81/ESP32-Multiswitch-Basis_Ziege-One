@@ -264,6 +264,7 @@ main{max-width:560px;margin:0 auto;padding:20px 14px 60px}
           <option value="4">CRSF (ELRS/TBS)</option>
           <option value="5">CRSF + Funk senden (Zentrale)</option>
           <option value="6">CRSF aus Funk (Teilnehmer)</option>
+          <option value="7">CRSF aus WM-Master (ESP-NOW v5)</option>
         </select>
       </div>
 
@@ -340,10 +341,15 @@ main{max-width:560px;margin:0 auto;padding:20px 14px 60px}
     <!-- NEU Funk: Einstellungen, nur bei RC-System 5/6 -->
     <div class="card" id="card-funk-cfg" style="display:none">
       <div class="card-title">Funk (ESP-NOW)</div>
-      <div class="row"><label>Fahrzeug-Kennung</label>
+      <div class="row" id="row-funk-phrase" style="display:none"><label>ELRS-Bindephrase</label>
+        <input type="text" id="inp-funk-phrase" maxlength="100" placeholder="wie beim Empfänger" autocomplete="off" style="flex:1;min-width:140px">
+        <button class="btn btn-ghost btn-sm" onclick="onFunkPhrase()">Übernehmen</button>
+      </div>
+      <div class="row" id="row-funk-uid" style="display:none"><label>Bindungs-UID</label><span class="mac" id="funk-uid">-</span></div>
+      <div class="row" id="row-funk-id"><label>Fahrzeug-Kennung</label>
         <input type="number" id="inp-funk-id" min="1" max="255" onchange="onFunkCfg()" style="width:90px">
       </div>
-      <div class="row"><label>Funkkanal</label>
+      <div class="row"><label id="lbl-funk-ch">Funkkanal</label>
         <select id="sel-funk-ch" onchange="onFunkCfg()"></select>
       </div>
       <div class="row"><label>Sendeleistung</label>
@@ -965,14 +971,33 @@ function fillFunkCfg(d){
   $('inp-funk-id').value=d.funk_id; s.value=d.funk_ch;
   $('sel-funk-pwr').value=d.funk_pwr; $('sel-funk-rate').value=d.funk_rate;
   $('sel-funk-back').value=d.funk_back?1:0;
+  $('funk-uid').textContent=d.funk_uid||'keine (Bindephrase eintragen)';   // v5.19
 }
 function showFunkCfg(rc){
-  $('card-funk-cfg').style.display=(rc===5||rc===6)?'':'none';
+  const wm=rc===7;   // v5.19: Wilhelm Meiers ESP-NOW-Master
+  $('card-funk-cfg').style.display=(rc>=5&&rc<=7)?'':'none';
   $('row-funk-rate').style.display=rc===5?'':'none';
-  $('row-funk-back').style.display=rc===6?'':'none';
+  $('row-funk-back').style.display=(rc===6||wm)?'':'none';
+  $('row-funk-id').style.display=wm?'none':'';
+  $('row-funk-phrase').style.display=wm?'':'none';
+  $('row-funk-uid').style.display=wm?'':'none';
+  $('lbl-funk-ch').textContent=wm?'Startkanal (Suche)':'Funkkanal';
   $('funk-help').textContent=rc===5
     ?'Zentrale: Kanäle kommen vom Empfänger am Kabel und gehen zusätzlich in den Funk. Pro Fahrzeug genau eine Zentrale.'
+    :wm?'WM-Master: Der ELRS-Empfänger mit Wilhelm Meiers ESP-NOW-Master (ELRS-Fork, Protokoll v5) schickt Kanäle und Lua direkt per Funk. Bindephrase wie beim Empfänger eintragen. Den Kanal sucht das Modul selbst (Vorgabe beim Master: Kanal 1). Bis zu 4 Module je Master, der Kabel-Eingang (UART A) bleibt frei.'
     :'Teilnehmer: Kanäle kommen aus dem Funk, der Kabel-Eingang (UART A) bleibt frei. Kennung und Kanal wie bei der Zentrale einstellen.';
+}
+async function onFunkPhrase(){   // v5.19: UID rechnet das Modul (MD5 wie ELRS), die Phrase wird nicht gespeichert
+  const ph=$('inp-funk-phrase').value;
+  if(!ph.trim()){alert('Bitte die Bindephrase eintragen.');return;}
+  const r=await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({funk_phrase:ph})});
+  $('inp-funk-phrase').value='';
+  const d=await api('/api/config');
+  if(d) $('funk-uid').textContent=d.funk_uid||'-';
+  const h=$('funk-hint');
+  h.innerHTML='Bindephrase übernommen, wirkt nach Neustart. <a href="#" onclick="restartForPorts();return false">Jetzt neu starten</a>';
+  h.style.color='var(--green)';
 }
 async function onFunkCfg(){
   const id=Math.max(1,Math.min(255,parseInt($('inp-funk-id').value)||1));
@@ -1002,7 +1027,13 @@ async function fetchFunk(){
   const w=[];
   if(f.conflict) w.push('⚠ Funk-Konflikt: eine zweite Zentrale mit derselben Kennung ist im Funk. Pro Fahrzeug nur eine Zentrale.');
   if(f.dup_addr) w.push('⚠ Adresskonflikt: eine Gegenstelle hat dieselbe CRSF-Adresse ('+f.addr+'). Ihre Lua-Menüs stören sich. Modul-Adresse im Reiter RC-System ändern.');
-  if(!ok&&f.role==='Teilnehmer') w.push('Failsafe: seit '+(f.lost_ms/1000).toFixed(1).replace('.',',')+' s nichts von der Zentrale. Ausgänge im Failsafe, an UART B/C geht nichts weiter.');
+  if(f.wm){   // v5.19: WM-Master
+    if(!f.wm.uid) w.push('Keine Bindephrase eingestellt: Reiter RC-System, Karte Funk.');
+    else if(!f.wm.found) w.push('Suche den WM-Master (UID '+f.wm.uid+'), gerade Kanal '+f.ch+(f.wm.scan?'':' (Suche pausiert, solange ein Gerät am WLAN des Moduls hängt)')+'.');
+    else if(f.wm.slot<0) w.push('Master gefunden, Anmeldung läuft ('+f.wm.joins+' Anmeldungen gesendet, '+f.wm.missed+' Sendefenster verpasst, RSSI '+f.rssi+' dBm).');
+    else if(!f.wm.valid) w.push('Master meldet: ELRS-Link weg. Ausgänge im Failsafe.');
+  }
+  if(!ok&&(f.role==='Teilnehmer'||f.role==='WM-Teilnehmer')) w.push('Failsafe: seit '+(f.lost_ms/1000).toFixed(1).replace('.',',')+' s nichts von der Zentrale. Ausgänge im Failsafe, an UART B/C geht nichts weiter.');
   $('f-warn').style.display=w.length?'':'none'; $('f-warn').innerHTML=w.join('<br>');
   const o=f.own, Z=(f.role==='Zentrale');
   const tiles=Z
@@ -1495,6 +1526,7 @@ static const char* rcName(int sys) {
         case 4: return "CRSF";
         case 5: return "CRSF + Funk (Zentrale)";   // v5.01
         case 6: return "CRSF aus Funk (Teilnehmer)";
+        case 7: return "CRSF aus WM-Master";       // v5.19
         default: return "Unbekannt";
     }
 }
@@ -1680,6 +1712,7 @@ static void handleConfig() {
         j += "\"funk_id\":" + String(g_funk.id) + ",\"funk_ch\":" + String(g_funk.ch);
         j += ",\"funk_pwr\":" + String(g_funk.pwr) + ",\"funk_rate\":" + String(g_funk.rateMs);
         j += ",\"funk_back\":" + String(g_funk.back ? "true" : "false");
+        { char u[18]; funkUidText(g_funk, u); j += ",\"funk_uid\":\"" + String(u) + "\""; }   // v5.19
         j += "}";
         sendJson(j);
         return;
@@ -1695,7 +1728,7 @@ static void handleConfig() {
       g_board = (uint8_t)v; changed = true;
     }
     if (webJsonInt(body, "rc_system", v)) {
-      v = constrain(v, 0, 6);   // v5.01: 5 = Funk-Zentrale, 6 = Funk-Teilnehmer
+      v = constrain(v, 0, 7);   // v5.01: 5 = Funk-Zentrale, 6 = Funk-Teilnehmer, v5.19: 7 = WM-Master
       if (v != RC_System) { RC_System = v; changed = true; }
     }
     // v5.01: Funk-Einstellungen (wirken nach Neustart)
@@ -1708,8 +1741,15 @@ static void handleConfig() {
       if (webJsonInt(body, "funk_rate", v)) fc.rateMs = (uint8_t)constrain(v, 0, 50);
       if (webJsonBool(body, "funk_back", fb)) fc.back = fb;
       funkConfigClamp(fc);
+      String phrase;   // v5.19: Bindephrase -> UID (wie ELRS), die Phrase selbst wird nicht gespeichert
+      if (webJsonString(body, "funk_phrase", phrase) && phrase.length()) {
+        uint8_t u[6];
+        wmUidFromPhrase(phrase.c_str(), u);
+        if (!fc.uidSet || memcmp(u, fc.uid, 6)) { memcpy(fc.uid, u, 6); fc.uidSet = true; }
+      }
       if (fc.id != g_funk.id || fc.ch != g_funk.ch || fc.pwr != g_funk.pwr ||
-          fc.rateMs != g_funk.rateMs || fc.back != g_funk.back) { g_funk = fc; changed = true; }
+          fc.rateMs != g_funk.rateMs || fc.back != g_funk.back ||
+          fc.uidSet != g_funk.uidSet || memcmp(fc.uid, g_funk.uid, 6)) { g_funk = fc; changed = true; }
     }
     if (webJsonInt(body, "crsf_channel", v)) {
       if ((v >= 0 && v <= 15) || v == 999) {
