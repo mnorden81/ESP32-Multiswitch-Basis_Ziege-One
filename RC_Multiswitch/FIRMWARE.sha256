@@ -1,7 +1,7 @@
 # Firmware RC-Multiswitch: Pruefsummen der Sketch-Dateien (ohne src/RC_Common, eigenes MANIFEST).
 # Gleiche Datei in RC-Multiswitch-ESP32-C3, RC-Multiswitch-ESP32-S3 und ESP32-Multiswitch-Basis_Ziege-One.
 # Nach jeder Aenderung neu erzeugen: sha256sum RC_Multiswitch.ino board_config.h webui.h blink_presets.h
-550164691597b6933111dd56b88f6628f698a9d09e556f59a7f053020e9bfd85  RC_Multiswitch.ino
+796c6cb533c86c4ea2d41a262cf162e570a57686151d902ad5f2945ce036060b  RC_Multiswitch.ino
 ec0dad0a5127697e198c9f5a46bbedd217b0a8c5928cf98886546b92051186eb  board_config.h
-384af04800a74a5d7d7d300fcbca96bcab2ef7e5f2a1d5309625b548d053a819  webui.h
+2a60184418bb29175d6fcfc89209fac54bedb60c4d3b5707a95e143fe41e4f8b  webui.h
 88e7f8edc778389dce4f4dfd9eb89c6a002da6ee4a72050133801d690016406f  blink_presets.h

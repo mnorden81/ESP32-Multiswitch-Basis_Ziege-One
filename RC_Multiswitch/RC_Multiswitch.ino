@@ -856,7 +856,11 @@ static void luaShowFunkFolder(uint8_t, LuaView& v, char* buf) {
 // Einstellungen nur sichtbar, wenn Funk gewaehlt ist
 static void luaViewFunkSet(uint8_t, LuaView& v, char*) { if (RC_System < 5) v.hidden = true; }
 // v5.19: beim WM-Master gilt die Bindephrase statt der Kennung, der Kanal ist nur der Startkanal der Suche
-static void luaViewFunkId(uint8_t, LuaView& v, char*) { if (RC_System < 5 || RC_System == 7) v.hidden = true; }
+// v5.20: mit Bindephrase (WebUI) zaehlt bei Zentrale/Teilnehmer die UID, die Kennung ist dann ohne Wirkung
+static void luaViewFunkId(uint8_t, LuaView& v, char*) {
+    if (RC_System < 5 || RC_System == 7) v.hidden = true;
+    else if (g_funk.uidSet) v.name = "Kennung (Phrase gilt)";
+}
 static void luaViewFunkCh(uint8_t, LuaView& v, char*) {
     if (RC_System < 5) v.hidden = true;
     else if (RC_System == 7) v.name = "Startkanal (Neustart)";

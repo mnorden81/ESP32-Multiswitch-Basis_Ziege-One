@@ -344,6 +344,7 @@ main{max-width:560px;margin:0 auto;padding:20px 14px 60px}
       <div class="row" id="row-funk-phrase" style="display:none"><label>ELRS-Bindephrase</label>
         <input type="text" id="inp-funk-phrase" maxlength="100" placeholder="wie beim Empfänger" autocomplete="off" style="flex:1;min-width:140px">
         <button class="btn btn-ghost btn-sm" onclick="onFunkPhrase()">Übernehmen</button>
+        <button class="btn btn-ghost btn-sm" id="btn-funk-phrase-del" onclick="onFunkPhraseDel()">Löschen</button>
       </div>
       <div class="row" id="row-funk-uid" style="display:none"><label>Bindungs-UID</label><span class="mac" id="funk-uid">-</span></div>
       <div class="row" id="row-funk-id"><label>Fahrzeug-Kennung</label>
@@ -971,7 +972,7 @@ function fillFunkCfg(d){
   $('inp-funk-id').value=d.funk_id; s.value=d.funk_ch;
   $('sel-funk-pwr').value=d.funk_pwr; $('sel-funk-rate').value=d.funk_rate;
   $('sel-funk-back').value=d.funk_back?1:0;
-  $('funk-uid').textContent=d.funk_uid||'keine (Bindephrase eintragen)';   // v5.19
+  $('funk-uid').textContent=d.funk_uid||'keine (Kennung gilt; WM-Master braucht sie)';   // v5.19
 }
 function showFunkCfg(rc){
   const wm=rc===7;   // v5.19: Wilhelm Meiers ESP-NOW-Master
@@ -979,13 +980,24 @@ function showFunkCfg(rc){
   $('row-funk-rate').style.display=rc===5?'':'none';
   $('row-funk-back').style.display=(rc===6||wm)?'':'none';
   $('row-funk-id').style.display=wm?'none':'';
-  $('row-funk-phrase').style.display=wm?'':'none';
-  $('row-funk-uid').style.display=wm?'':'none';
+  $('row-funk-phrase').style.display=(rc>=5&&rc<=7)?'':'none';   // v5.20: auch Zentrale/Teilnehmer (optional)
+  $('row-funk-uid').style.display=(rc>=5&&rc<=7)?'':'none';
+  $('btn-funk-phrase-del').style.display=wm?'none':'';
   $('lbl-funk-ch').textContent=wm?'Startkanal (Suche)':'Funkkanal';
   $('funk-help').textContent=rc===5
     ?'Zentrale: Kanäle kommen vom Empfänger am Kabel und gehen zusätzlich in den Funk. Pro Fahrzeug genau eine Zentrale.'
     :wm?'WM-Master: Der ELRS-Empfänger mit Wilhelm Meiers ESP-NOW-Master (ELRS-Fork, Protokoll v5/v6) schickt Kanäle und Lua direkt per Funk. Bindephrase wie beim Empfänger eintragen. Den Kanal sucht das Modul selbst (Vorgabe beim Master: Kanal 1). Bis zu 4 Module je Master, der Kabel-Eingang (UART A) bleibt frei.'
     :'Teilnehmer: Kanäle kommen aus dem Funk, der Kabel-Eingang (UART A) bleibt frei. Kennung und Kanal wie bei der Zentrale einstellen.';
+  if(!wm) $('funk-help').textContent+=' Optional: Mit Bindephrase (z. B. dieselbe wie bei ELRS) zählt statt der Kennung die UID daraus; dann bei allen Teilen dieselbe Phrase eintragen, auch am CRSF-Link.';
+}
+async function onFunkPhraseDel(){   // v5.20: Bindephrase entfernen, dann gilt wieder die Kennung
+  await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({funk_phrase_clear:true})});
+  const d=await api('/api/config');
+  if(d) $('funk-uid').textContent=d.funk_uid||'keine (Kennung gilt)';
+  const h=$('funk-hint');
+  h.innerHTML='Bindephrase gelöscht, es gilt wieder die Kennung (nach Neustart). <a href="#" onclick="restartForPorts();return false">Jetzt neu starten</a>';
+  h.style.color='var(--green)';
 }
 async function onFunkPhrase(){   // v5.19: UID rechnet das Modul (MD5 wie ELRS), die Phrase wird nicht gespeichert
   const ph=$('inp-funk-phrase').value;
@@ -1747,6 +1759,8 @@ static void handleConfig() {
         wmUidFromPhrase(phrase.c_str(), u);
         if (!fc.uidSet || memcmp(u, fc.uid, 6)) { memcpy(fc.uid, u, 6); fc.uidSet = true; }
       }
+      bool clr;   // v5.20: Bindephrase loeschen -> wieder Kennung (Zentrale/Teilnehmer)
+      if (webJsonBool(body, "funk_phrase_clear", clr) && clr) { memset(fc.uid, 0, 6); fc.uidSet = false; }
       if (fc.id != g_funk.id || fc.ch != g_funk.ch || fc.pwr != g_funk.pwr ||
           fc.rateMs != g_funk.rateMs || fc.back != g_funk.back ||
           fc.uidSet != g_funk.uidSet || memcmp(fc.uid, g_funk.uid, 6)) { g_funk = fc; changed = true; }
