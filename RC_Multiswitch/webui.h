@@ -264,7 +264,7 @@ main{max-width:560px;margin:0 auto;padding:20px 14px 60px}
           <option value="4">CRSF (ELRS/TBS)</option>
           <option value="5">CRSF + Funk senden (Zentrale)</option>
           <option value="6">CRSF aus Funk (Teilnehmer)</option>
-          <option value="7">CRSF aus WM-Master (ESP-NOW v5)</option>
+          <option value="7">CRSF aus WM-Master (ESP-NOW v5/v6)</option>
         </select>
       </div>
 
@@ -984,7 +984,7 @@ function showFunkCfg(rc){
   $('lbl-funk-ch').textContent=wm?'Startkanal (Suche)':'Funkkanal';
   $('funk-help').textContent=rc===5
     ?'Zentrale: Kanäle kommen vom Empfänger am Kabel und gehen zusätzlich in den Funk. Pro Fahrzeug genau eine Zentrale.'
-    :wm?'WM-Master: Der ELRS-Empfänger mit Wilhelm Meiers ESP-NOW-Master (ELRS-Fork, Protokoll v5) schickt Kanäle und Lua direkt per Funk. Bindephrase wie beim Empfänger eintragen. Den Kanal sucht das Modul selbst (Vorgabe beim Master: Kanal 1). Bis zu 4 Module je Master, der Kabel-Eingang (UART A) bleibt frei.'
+    :wm?'WM-Master: Der ELRS-Empfänger mit Wilhelm Meiers ESP-NOW-Master (ELRS-Fork, Protokoll v5/v6) schickt Kanäle und Lua direkt per Funk. Bindephrase wie beim Empfänger eintragen. Den Kanal sucht das Modul selbst (Vorgabe beim Master: Kanal 1). Bis zu 4 Module je Master, der Kabel-Eingang (UART A) bleibt frei.'
     :'Teilnehmer: Kanäle kommen aus dem Funk, der Kabel-Eingang (UART A) bleibt frei. Kennung und Kanal wie bei der Zentrale einstellen.';
 }
 async function onFunkPhrase(){   // v5.19: UID rechnet das Modul (MD5 wie ELRS), die Phrase wird nicht gespeichert
