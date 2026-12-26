@@ -74,7 +74,7 @@
 #include "src/RC_Common/factory_reset.h"   // v5.07
 #include "src/RC_Common/leak_sensor.h"     // v5.08
 
-constexpr uint16_t Version = 521; // 5.21 - CRSF Parameter Version Number
+constexpr uint16_t Version = 522; // 5.22 - CRSF Parameter Version Number
 // v5.21: RC-System 3 (HoTT SBUS) entfernt (Einkanal "Normal" rechnete bei HoTT
 //        nicht um). Gespeicherte 3 wird beim Laden zu 0 (FrSky).
 // v5.14: Alte Reste raus (Kartentitel "NEU v2.00", leeres saveRc(), Alias AP_IP_STR).
@@ -860,7 +860,7 @@ static void luaViewFunkSet(uint8_t, LuaView& v, char*) { if (RC_System < 5) v.hi
 // v5.20: mit Bindephrase (WebUI) zaehlt bei Zentrale/Teilnehmer die UID, die Kennung ist dann ohne Wirkung
 static void luaViewFunkId(uint8_t, LuaView& v, char*) {
     if (RC_System < 5 || RC_System == 7) v.hidden = true;
-    else if (g_funk.uidSet) v.name = "Kennung (Phrase gilt)";
+    else if (g_funk.ownUidSet) v.name = "Kennung (Phrase gilt)";
 }
 static void luaViewFunkCh(uint8_t, LuaView& v, char*) {
     if (RC_System < 5) v.hidden = true;
@@ -1434,6 +1434,13 @@ void setup() {
         crsf.attach_stream(&funk);
         crsf.setDeviceAddress(crsfAddrFromWM());
         Serial.printf("CRSF aus Funk (Teilnehmer)  Geraeteadresse 0x%02X\n", crsfAddrFromWM());
+    } else if (RC_System_boot == 7 && !g_funk.uidSet) {
+        // v5.22: WM-Master ohne Bindephrase -> kein Funk (spart ~47 KB fuer
+        // WLAN-Client + ESP-NOW), CRSF ueber das Kabel, damit Lua und WebUI
+        // erreichbar bleiben (wie Sound-Basis v7.52)
+        Serial.println("WM-Master ohne Bindephrase: Funk aus, CRSF ueber Kabel (Bindephrase im WebUI eintragen)");
+        crsf.init_crsf(&UART_A_SERIAL, UART_A_RX, UART_A_TX);
+        crsf.setDeviceAddress(crsfAddrFromWM());
     } else if (RC_System_boot == 7) {
         // v5.19: Teilnehmer am ESP-NOW-Master von Wilhelm Meier (ELRS-Fork, v5/v6)
         if (!funk.begin(FUNK_WM, g_funk, g_device_name, crsfAddrFromWM()))
