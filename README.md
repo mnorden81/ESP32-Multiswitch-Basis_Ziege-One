@@ -2,7 +2,7 @@
 
 RC-gesteuerter 8-Kanal-Schalter für ESP32 mit Web-Interface (CRSF/SBUS).
 
-Das Modul empfängt Schaltbefehle über CRSF (ExpressLRS/TBS Crossfire, bidirektional) oder SBUS (FrSky, FlySky, ELRS, HoTT) und schaltet acht Ausgänge für Licht, Blinker, Relais oder PWM-Verbraucher. Konfiguriert wird über eine eingebaute Weboberfläche (eigener WLAN-Access-Point) und bei CRSF zusätzlich über das Lua-Menü am Sender.
+Das Modul empfängt Schaltbefehle über CRSF (ExpressLRS/TBS Crossfire, bidirektional) oder SBUS (FrSky, FlySky, ELRS) und schaltet acht Ausgänge für Licht, Blinker, Relais oder PWM-Verbraucher. Konfiguriert wird über eine eingebaute Weboberfläche (eigener WLAN-Access-Point) und bei CRSF zusätzlich über das Lua-Menü am Sender.
 
 - 8 Ausgänge: Ein/Aus, PWM (fest oder proportional), 12 Blink-Modi
 - Mehrere Module am selben Empfänger (WM-Multiswitch-Protokoll, eigene CRSF-Adresse je Modul)

@@ -260,7 +260,6 @@ main{max-width:560px;margin:0 auto;padding:20px 14px 60px}
           <option value="0">FrSky (SBUS)</option>
           <option value="1">FlySky (SBUS)</option>
           <option value="2">ELRS normiert (SBUS)</option>
-          <option value="3">HoTT (SBUS)</option>
           <option value="4">CRSF (ELRS/TBS)</option>
           <option value="5">CRSF + Funk senden (Zentrale)</option>
           <option value="6">CRSF aus Funk (Teilnehmer)</option>
@@ -1534,7 +1533,6 @@ static const char* rcName(int sys) {
         case 0: return "FrSky SBUS";
         case 1: return "FlySky SBUS";
         case 2: return "ELRS SBUS";
-        case 3: return "HoTT SBUS";
         case 4: return "CRSF";
         case 5: return "CRSF + Funk (Zentrale)";   // v5.01
         case 6: return "CRSF aus Funk (Teilnehmer)";
@@ -1741,6 +1739,7 @@ static void handleConfig() {
     }
     if (webJsonInt(body, "rc_system", v)) {
       v = constrain(v, 0, 7);   // v5.01: 5 = Funk-Zentrale, 6 = Funk-Teilnehmer, v5.19: 7 = WM-Master
+      if (v == 3) v = 0;        // v5.21: HoTT entfernt
       if (v != RC_System) { RC_System = v; changed = true; }
     }
     // v5.01: Funk-Einstellungen (wirken nach Neustart)
