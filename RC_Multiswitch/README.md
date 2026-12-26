@@ -48,13 +48,12 @@ Board **ESP32 Dev Module**, Partition Scheme **Default 4MB with spiffs**. Datei 
 | 0 | FrSky (SBUS) |
 | 1 | FlySky (SBUS) |
 | 2 | ELRS normiert (SBUS) |
-| 3 | HoTT (SBUS) |
 | 4 | CRSF (ELRS/TBS), Werkseinstellung bei neuen Modulen |
-
 | 5 | CRSF + Funk senden (Zentrale, ab v5.01) |
 | 6 | CRSF aus Funk (Teilnehmer, ab v5.01) |
+| 7 | CRSF aus WM-Master (ab v5.19) |
 
-Lua-Menü und Telemetrie gibt es nur bei CRSF (4–6).
+Lua-Menü und Telemetrie gibt es nur bei CRSF (4–7). Wert 3 (HoTT) gibt es seit v5.21 nicht mehr, ein gespeicherter Wert 3 wird zu FrSky.
 
 ## Funk (ab v5.01)
 

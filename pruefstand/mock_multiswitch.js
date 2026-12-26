@@ -5,7 +5,7 @@
 PST.register('mock_multiswitch', function (variant, ctx) {
   var K = ctx.variant.consts || {};
   var chip = variant === 'v2' ? 'esp32' : variant;   // 's3' | 'c3' | 'esp32' | 'v2' (MultiSwitch_ESP32 V2)
-  var RC_NAMES = ['FrSky', 'FlySky', 'ELRS SBUS', 'Hott', 'ELRS CRSF', 'CRSF + Funk', 'CRSF aus Funk', 'CRSF aus WM-Master'];
+  var RC_NAMES = ['FrSky', 'FlySky', 'ELRS SBUS', '(frei)', 'ELRS CRSF', 'CRSF + Funk', 'CRSF aus Funk', 'CRSF aus WM-Master'];
   var names = (K.Ausgang_Name || []).slice();
   for (var n = names.length; n < 8; n++) names.push('Ausgang ' + (n + 1));
   function fresh() {

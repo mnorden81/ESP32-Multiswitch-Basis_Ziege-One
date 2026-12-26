@@ -6,7 +6,7 @@
  /////Projektbeschreibung////
  RC-gesteuerter 8-Kanal-Schalter/PWM-Ausgabemodul für ESP32. Empfängt
  Schaltbefehle über CRSF (ExpressLRS/TBS CrossFire, bidirektional) oder
- über SBUS (FrSky/FlySky/ELRS normiert/HoTT) und steuert acht digitale
+ über SBUS (FrSky/FlySky/ELRS normiert) und steuert acht digitale
  bzw. PWM-fähige Ausgänge (Licht, Blinker, Servos, Relais o.ä.).
  Konfiguration über die eingebaute Weboberfläche (WLAN-Access-Point) und
  bei CRSF über das Lua-Menü am Sender. UART B/C: CRSF-Modulkette, S.Port,
@@ -34,7 +34,7 @@
    0 = FrSky          (SBUS)
    1 = FlySky         (SBUS)
    2 = ELRS normiert  (SBUS)
-   3 = HoTT           (SBUS)
+   3 = (frei, bis v5.20 HoTT; gespeicherte 3 wird zu 0 FrSky)
    4 = CRSF           (ExpressLRS / TBS CrossFire, bidirektional)
    5 = CRSF + Funk senden (Zentrale, v5.01)
    6 = CRSF aus Funk      (Teilnehmer, v5.01, UART A bleibt frei)
@@ -45,7 +45,7 @@
 
 // ======== Bibliotheken ==========================================
 /*
-  Bolder Flight Systems SBUS  8.1.4   (für RC_System 0-3)
+  Bolder Flight Systems SBUS  8.1.4   (für RC_System 0-2)
   TinyGPSPlus 1.0.3                   (v4.04: Rolle GPS auf UART B/C)
   RC_Common 1.5.0 im Sketch-Ordner src/RC_Common/, enthaelt
     CRSF_ESP32 1.2.0, Basis https://github.com/Ziege-One/CRSF_ESP32
@@ -74,7 +74,9 @@
 #include "src/RC_Common/factory_reset.h"   // v5.07
 #include "src/RC_Common/leak_sensor.h"     // v5.08
 
-constexpr uint16_t Version = 520; // 5.20 - CRSF Parameter Version Number
+constexpr uint16_t Version = 521; // 5.21 - CRSF Parameter Version Number
+// v5.21: RC-System 3 (HoTT SBUS) entfernt (Einkanal "Normal" rechnete bei HoTT
+//        nicht um). Gespeicherte 3 wird beim Laden zu 0 (FrSky).
 // v5.14: Alte Reste raus (Kartentitel "NEU v2.00", leeres saveRc(), Alias AP_IP_STR).
 // v5.13: Fix Lua-Puffer fuer lange Auswahlfelder (RC_Common 1.8.1).
 // v5.12: Failsafe je Ausgang (Aus/Halten/An/Blinken langsam/schnell/Blitz +
@@ -432,6 +434,7 @@ static void nvsLoad() {
     g_board = boardClamp(p.getUChar("board", 0));   // v5.00, vor dem Ausstieg (eigene Taste)
     if (!p.isKey("rc_sys")) { p.end(); return; }
     RC_System     = p.getInt("rc_sys",  4);
+    if (RC_System == 3) RC_System = 0;   // v5.21: HoTT entfernt -> FrSky
     CRSF_Channel  = p.getInt("crsf_ch", 4);
     einkanal_mode = p.getInt("ek_mode", 0);
     for (int g = 0; g < MULTISW_NUM_GROUPS; g++) {
@@ -708,7 +711,6 @@ static void einkanalFunctionSBUS(uint16_t channel) {
             case 0: n = (channel >= 172) ? (channel - 172 + 1) : 0; break;
             case 1: n = (channel >= 220) ? (channel - 220)     : 0; n += (n >> 6); break;
             case 2: n = (channel >= 172) ? (channel - 172)     : 0; break;
-            case 3: n = (channel >= 205) ? (channel - 205)     : 0; break;
         }
         uint8_t v       = (uint8_t)(n >> 4);
         uint8_t address = (v >> 4) & 0b11;
@@ -743,7 +745,6 @@ static void einkanalFunctionSBUSGroup(uint8_t g, uint16_t channel) {
             case 0: n = (channel >= 172) ? (channel - 172 + 1) : 0; break;
             case 1: n = (channel >= 220) ? (channel - 220)     : 0; n += (n >> 6); break;
             case 2: n = (channel >= 172) ? (channel - 172)     : 0; break;
-            case 3: n = (channel >= 205) ? (channel - 205)     : 0; break;
         }
         uint8_t v       = (uint8_t)(n >> 4);
         uint8_t address = (v >> 4) & 0b11;
