@@ -39,7 +39,7 @@
    5 = CRSF + Funk senden (Zentrale, v5.01)
    6 = CRSF aus Funk      (Teilnehmer, v5.01, UART A bleibt frei)
    7 = CRSF aus WM-Master (v5.19: Teilnehmer am ESP-NOW-Master von
-       Wilhelm Meiers ELRS-Fork, Protokoll v5, Bindephrase im WebUI)
+       Wilhelm Meiers ELRS-Fork, Protokoll v5/v6, Bindephrase im WebUI)
  Lua-Konfiguration und Modulkette gibt es nur bei CRSF (4-7).
 */
 
@@ -74,7 +74,7 @@
 #include "src/RC_Common/factory_reset.h"   // v5.07
 #include "src/RC_Common/leak_sensor.h"     // v5.08
 
-constexpr uint16_t Version = 519; // 5.19 - CRSF Parameter Version Number
+constexpr uint16_t Version = 520; // 5.20 - CRSF Parameter Version Number
 // v5.14: Alte Reste raus (Kartentitel "NEU v2.00", leeres saveRc(), Alias AP_IP_STR).
 // v5.13: Fix Lua-Puffer fuer lange Auswahlfelder (RC_Common 1.8.1).
 // v5.12: Failsafe je Ausgang (Aus/Halten/An/Blinken langsam/schnell/Blitz +
@@ -856,7 +856,11 @@ static void luaShowFunkFolder(uint8_t, LuaView& v, char* buf) {
 // Einstellungen nur sichtbar, wenn Funk gewaehlt ist
 static void luaViewFunkSet(uint8_t, LuaView& v, char*) { if (RC_System < 5) v.hidden = true; }
 // v5.19: beim WM-Master gilt die Bindephrase statt der Kennung, der Kanal ist nur der Startkanal der Suche
-static void luaViewFunkId(uint8_t, LuaView& v, char*) { if (RC_System < 5 || RC_System == 7) v.hidden = true; }
+// v5.20: mit Bindephrase (WebUI) zaehlt bei Zentrale/Teilnehmer die UID, die Kennung ist dann ohne Wirkung
+static void luaViewFunkId(uint8_t, LuaView& v, char*) {
+    if (RC_System < 5 || RC_System == 7) v.hidden = true;
+    else if (g_funk.uidSet) v.name = "Kennung (Phrase gilt)";
+}
 static void luaViewFunkCh(uint8_t, LuaView& v, char*) {
     if (RC_System < 5) v.hidden = true;
     else if (RC_System == 7) v.name = "Startkanal (Neustart)";
@@ -1430,7 +1434,7 @@ void setup() {
         crsf.setDeviceAddress(crsfAddrFromWM());
         Serial.printf("CRSF aus Funk (Teilnehmer)  Geraeteadresse 0x%02X\n", crsfAddrFromWM());
     } else if (RC_System_boot == 7) {
-        // v5.19: Teilnehmer am ESP-NOW-Master von Wilhelm Meier (ELRS-Fork, v5)
+        // v5.19: Teilnehmer am ESP-NOW-Master von Wilhelm Meier (ELRS-Fork, v5/v6)
         if (!funk.begin(FUNK_WM, g_funk, g_device_name, crsfAddrFromWM()))
             Serial.println("WM-Master: Funk nicht gestartet (Bindephrase im WebUI eintragen)");
         crsf.attach_stream(&funk);
