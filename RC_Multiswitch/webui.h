@@ -2102,14 +2102,15 @@ void webui_init() {
     // FIX v2.00: WiFi-Treiber (LWIP/Netif) MUSS initialisiert sein, bevor
     // webServer.begin() unten laeuft - sonst existieren dessen interne
     // FreeRTOS-Queues noch nicht und es kommt beim Anlegen des Server-Sockets
-    // zum Absturz ("assert failed: xQueueSemaphoreTake"), naemlich immer dann,
-    // wenn der AP beim Booten NICHT aktiviert wird (GPIO13 nicht LOW und
-    // WLAN-Auto-Failsafe (noch) nicht ausgeloest). WiFi.mode(WIFI_AP) legt nur
-    // den Treiber/die Queues an, sendet aber noch nichts sichtbares - das
-    // eigentliche Einschalten des Access Points (SSID sichtbar) macht weiterhin
-    // ausschliesslich webui_enableAP().
-    // v5.01: mit Funk AP + STA (ESP-NOW laeuft ueber die STA-Seite)
-    WiFi.mode(funk.active() ? WIFI_AP_STA : WIFI_AP);
+    // zum Absturz ("assert failed: xQueueSemaphoreTake").
+    // v5.23: Treiber nur noch im STA-Modus starten (ohne Anmelden, sendet
+    // nichts). Vorher WiFi.mode(WIFI_AP): das startete den Access Point mit dem
+    // im ESP32 gespeicherten Zugang sofort sichtbar, auch bei "Dauerhaft an"
+    // = aus. Den AP schaltet jetzt wirklich nur webui_enableAP() ein
+    // (softAP() fuegt AP zu STA hinzu, softAPdisconnect(true) nimmt ihn wieder
+    // weg). Mit Funk laeuft STA ohnehin schon (ESP-NOW, funk.begin()).
+    WiFi.setSleep(false);
+    WiFi.mode(WIFI_STA);
 
     // NEU v2.02: WLAN dauerhaft an (g_wifi_always_on) uebersteuert den
     // GPIO13-Bootpin vollstaendig - siehe Kommentar bei g_wifi_always_on
