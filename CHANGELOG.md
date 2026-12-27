@@ -6,6 +6,10 @@ Hardware und Grundlage der Firmware stammen von Der RC-Modellbauer (Ziege-One), 
 
 ## RC_Multiswitch (Basis und TXRX, ab v5.00)
 
+### v5.25 (RC_Common 1.14.1)
+- **Schwelle bei „Modul S8050“ ausgeblendet (RC_Common 1.14.1).** Beim roten Modul wirkt die Schwelle nicht (nass ab 0,1 V fest). Die Zeile „Schwelle“ ist dann in der Weboberfläche und im Lua-Menü ausgeblendet, bei den anderen Versorgungen bleibt sie wie bisher.
+- Noch nicht auf Hardware getestet.
+
 ### v5.24 (RC_Common 1.14.0)
 - Gleiche Firmware wie RC-Multiswitch C3/S3 v5.24: dort zwei getrennte Leckagesensoren (UART B und C) und die neue Versorgung „Modul S8050“ für das rote Wassersensor-Modul. Basis und TXRX haben keinen UART B/C, für diese Platinen ändert sich im Betrieb nichts.
 - Weboberfläche wird gzip-komprimiert gesendet (webui_gz.h, erzeugt von webui_gz.py im Sketch-Ordner), spart rund 55 KB Flash. Nach Änderungen an der Seite in webui.h: `python3 webui_gz.py` im Sketch-Ordner ausführen.
