@@ -74,7 +74,7 @@
 #include "src/RC_Common/factory_reset.h"   // v5.07
 #include "src/RC_Common/leak_sensor.h"     // v5.08
 
-constexpr uint16_t Version = 522; // 5.22 - CRSF Parameter Version Number
+constexpr uint16_t Version = 523; // 5.23 - CRSF Parameter Version Number
 // v5.21: RC-System 3 (HoTT SBUS) entfernt (Einkanal "Normal" rechnete bei HoTT
 //        nicht um). Gespeicherte 3 wird beim Laden zu 0 (FrSky).
 // v5.14: Alte Reste raus (Kartentitel "NEU v2.00", leeres saveRc(), Alias AP_IP_STR).
