@@ -19,6 +19,7 @@ PST.register('mock_multiswitch', function (variant, ctx) {
       led_rgb: true,
       sport_poll0: 0xA1, sport_poll1: 0x22, sport_src: 0,   // v5.06
       leak_mode: 0, leak_sec: 3, leak_tid: 5, leak_thr: 4,   // v5.08/v5.10
+      leak2_mode: 0, leak2_sec: 3, leak2_tid: 6, leak2_thr: 4,   // v5.24: UART C
       leak_run: 30,   // v5.12: Nachlauf der Leck-Aktion
       out: names.map(function (nm, i) {
         return { name: nm, kanal: (K.Ausgang_Kanal || [])[i] != null ? K.Ausgang_Kanal[i] : i, pwm: 255, mode: 0,
@@ -35,9 +36,11 @@ PST.register('mock_multiswitch', function (variant, ctx) {
     reset: function () { var keep = c.board; c = fresh(); if (sample) Object.keys(c).forEach(function (k) { if (k !== 'out' && sample[k] != null && typeof sample[k] === typeof c[k]) c[k] = sample[k]; }); c.board = keep; }
   };
   // Leckagesensor (RC_Common 1.8.0)
+  // v5.24: je UART ein Fuehler, UART B = leak_*, UART C = leak2_* (nur UART C hat ADC)
   function leakSel() { return hasB && (c.portb_role === 5 || (hasC && c.portc_role === 5)); }
-  var leak = PST.leak({ cfg: c, selected: function () { return leakSel(); },
-    active: function () { return !!boot.leak; }, adc: function () { return !!boot.leakAdc; } });
+  var leak = PST.leak({ slots: [
+    { cfg: c, selected: function () { return hasB && c.portb_role === 5; }, active: function () { return !!boot.leakB; }, adc: function () { return false; } },
+    { cfg: c, selected: function () { return hasC && c.portc_role === 5; }, active: function () { return !!boot.leakC; }, adc: function () { return true; } }] });
   var factory = PST.factory({ ap: 'MultiSwitch', sounds: false, save: fdef.save, load: fdef.load, reset: fdef.reset });
   // Startwerte aus dem Code, wenn build.py handleConfig() ausgewertet hat
   var sample = ctx.variant.api && ctx.variant.api['GET /api/config'];
@@ -69,6 +72,7 @@ PST.register('mock_multiswitch', function (variant, ctx) {
     j.board_info = { name: boardName(), chip: K.BOARD_CHIP || chip, rx: K.UART_A_RX, tx: K.UART_A_TX, out: pins(), led: K.BOARD_LED_TEXT || '', wifi: K.BOARD_WIFI_TEXT || '' };
     j.sport_poll0 = c.sport_poll0; j.sport_poll1 = c.sport_poll1; j.sport_src = c.sport_src;   // v5.06
     j.leak_mode = c.leak_mode; j.leak_sec = c.leak_sec; j.leak_tid = c.leak_tid; j.leak_thr = c.leak_thr;   // v5.08
+    j.leak2_mode = c.leak2_mode; j.leak2_sec = c.leak2_sec; j.leak2_tid = c.leak2_tid; j.leak2_thr = c.leak2_thr;   // v5.24
     j.leak_run = c.leak_run;   // v5.12
     j.funk_id = c.funk_id; j.funk_ch = c.funk_ch; j.funk_pwr = c.funk_pwr; j.funk_rate = c.funk_rate; j.funk_back = c.funk_back;
     j.funk_uid = c.funk_uid;   // v5.19
@@ -101,7 +105,8 @@ PST.register('mock_multiswitch', function (variant, ctx) {
         { id: 3, poll: '22', age: 70, frames: 305, d: [['0300', 305, '0C4A3122']] },
         { id: 4, poll: '83', age: 90, frames: 120, d: [['0800', 60, '1E9F4B40'], ['0410', 15, '0000005B']] }] }; j.ports.sport_polls = 1200; j.ports.sport_bytes = 9600; j.ports.sport_frames = 400; j.ports.sport_crc = 0;
     }
-    var lk = leak.status(); if (lk) j.ports.leak = lk;   // v5.08: Rolle Leck (aktiv nach Neustart)
+    var lk = leak.status(0); if (lk) j.ports.leak = lk;   // v5.08: Rolle Leck (aktiv nach Neustart)
+    var lk2 = leak.status(1); if (lk2) j.ports.leak2 = lk2;   // v5.24: UART C
     if (c.portb_role === 3 || c.portc_role === 3) j.ports.gps = { fix: true, sats: 9, kmh: 12.4 };
     return j;
   }
@@ -115,7 +120,8 @@ PST.register('mock_multiswitch', function (variant, ctx) {
   }
   var NUMKEYS = ['rc_system', 'crsf_channel', 'einkanal_mode', 'modul_adress', 'ek_gadr0', 'ek_gadr1', 'sbus_gch0', 'sbus_gch1', 'sbus_gmode0', 'sbus_gmode1',
     'wifi_auto_timeout', 'portb_role', 'portc_role', 'portb_baud', 'portc_baud', 'board', 'funk_id', 'funk_ch', 'funk_pwr', 'funk_rate',
-    'sport_poll0', 'sport_poll1', 'sport_src', 'leak_mode', 'leak_sec', 'leak_tid', 'leak_thr', 'leak_run'];
+    'sport_poll0', 'sport_poll1', 'sport_src', 'leak_mode', 'leak_sec', 'leak_tid', 'leak_thr', 'leak_run',
+    'leak2_mode', 'leak2_sec', 'leak2_tid', 'leak2_thr'];
   function handle(m, path, q, b) {
     var r = common.handle(m, path, q, b); if (r) return r;
     if (path === '/api/status') return PST.json(withSample('GET /api/status', status()));
@@ -123,7 +129,8 @@ PST.register('mock_multiswitch', function (variant, ctx) {
     if (path === '/api/config') {
       var d = body(b);
       NUMKEYS.forEach(function (k) { if (d[k] != null) c[k] = parseInt(d[k], 10); });
-      if (d.leak_test != null) leak.test(+d.leak_test);   // v5.08
+      if (d.leak_test != null) leak.test(+d.leak_test, 0);   // v5.08
+      if (d.leak2_test != null) leak.test(+d.leak2_test, 1);   // v5.24
       if (d.funk_phrase) {   // v5.19: im Modul MD5 wie ELRS; hier nur fuer das Beispiel
         var h = 0; for (var i = 0; i < d.funk_phrase.length; i++) h = (h * 31 + d.funk_phrase.charCodeAt(i)) >>> 0;
         c.funk_uid = d.funk_phrase === 'Meine Bindphrase' ? '8f:34:b8:30:45:7a'
@@ -242,7 +249,7 @@ PST.register('mock_multiswitch', function (variant, ctx) {
   return {
     handle: handle, get: lua.get, set: lua.set, views: lua.views, factory: fdef,
     deviceName: function () { return c.dnam + '@' + c.modul_adress; },
-    reboot: function () { boot.rc = c.rc_system; boot.board = c.board; boot.leak = hasB && (c.portb_role === 5 || (hasC && c.portc_role === 5)); boot.leakAdc = hasC && c.portc_role === 5 && c.portb_role !== 5; },
+    reboot: function () { boot.rc = c.rc_system; boot.board = c.board; boot.leakB = hasB && c.portb_role === 5; boot.leakC = hasC && c.portc_role === 5; },
     hw: function () {
       return [['Chip', K.BOARD_CHIP || chip], ['Platine', boardName()], ['UART A', 'RX ' + K.UART_A_RX + ' / TX ' + K.UART_A_TX],
         ['Ausgänge', pins().join(', ')], ['UART B/C', hasB ? (hasC ? 'B und C' : 'nur B') : 'nicht herausgeführt'],
