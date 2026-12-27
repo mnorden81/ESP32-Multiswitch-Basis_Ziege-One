@@ -6,6 +6,11 @@ Hardware und Grundlage der Firmware stammen von Der RC-Modellbauer (Ziege-One), 
 
 ## RC_Multiswitch (Basis und TXRX, ab v5.00)
 
+### v5.24 (RC_Common 1.14.0)
+- Gleiche Firmware wie RC-Multiswitch C3/S3 v5.24: dort zwei getrennte Leckagesensoren (UART B und C) und die neue Versorgung „Modul S8050“ für das rote Wassersensor-Modul. Basis und TXRX haben keinen UART B/C, für diese Platinen ändert sich im Betrieb nichts.
+- Weboberfläche wird gzip-komprimiert gesendet (webui_gz.h, erzeugt von webui_gz.py im Sketch-Ordner), spart rund 55 KB Flash. Nach Änderungen an der Seite in webui.h: `python3 webui_gz.py` im Sketch-Ordner ausführen.
+- Noch nicht auf Hardware getestet.
+
 ### v5.23 (RC_Common 1.12.2)
 - **WLAN war nach dem Start immer sichtbar, auch bei „Dauerhaft an“ = aus.** Beim Start bereitete die Firmware das WLAN im AP-Betrieb vor (seit v2.00, damit der Webserver nicht abstürzt). Dabei startete der ESP32 aber sofort den zuletzt gespeicherten Zugang, obwohl das Modul sein WLAN für aus hielt. Deshalb schaltete es auch nichts wieder ab. Jetzt wird das WLAN beim Start nur im Empfangsbetrieb (STA, sendet nichts) vorbereitet. Der Zugang erscheint erst, wenn das WLAN wirklich eingeschaltet wird („Dauerhaft an“, Lua, BOOT-Taste, GPIO13 bei Basis/TXRX oder Auto-WLAN bei Signalverlust). ESP-NOW und Lua laufen unverändert.
 - Nebenwirkung des Fehlers behoben: Beim WM-Master suchte das Modul den Kanal des Masters nie, weil es das WLAN für eingeschaltet hielt. Jetzt sucht es bei ausgeschaltetem WLAN wie in v5.22 beschrieben.
