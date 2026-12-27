@@ -96,7 +96,11 @@ void webui_disableAP();
 
 // ============================================================
 //  HTML (PROGMEM) – identisch zu v0.13, nur Version aktualisiert
+//  v5.24: gesendet wird die gzip-Fassung aus webui_gz.h (erzeugt von
+//  webui_gz.py). WEBUI_HTML bleibt die lesbare Quelle (auch fuer den
+//  Pruefstand) und kommt ungenutzt nicht in den Flash.
 // ============================================================
+#include "webui_gz.h"
 static const char WEBUI_HTML[] PROGMEM = R"HTML(<!DOCTYPE html>
 <html lang="de">
 <head>
@@ -2136,7 +2140,7 @@ void webui_init() {
         webui_enableAP();
     }
 #endif
-    webServer.on("/",            HTTP_GET,  []{ rcSendPage(webServer,"text/html",(const uint8_t*)WEBUI_HTML,strlen(WEBUI_HTML)); });   // RC_Common 1.10.2: 3 s Zeitlimit
+    webServer.on("/",            HTTP_GET,  []{ rcSendPage(webServer,"text/html",WEBUI_HTML_GZ,WEBUI_HTML_GZ_LEN,true); });   // RC_Common 1.10.2: 3 s Zeitlimit, v5.24: gzip
     webServer.on("/api/status",  HTTP_GET,  handleStatus);
     webServer.on("/api/config",  HTTP_GET,  handleConfig);
     webServer.on("/api/config",  HTTP_POST, handleConfig);

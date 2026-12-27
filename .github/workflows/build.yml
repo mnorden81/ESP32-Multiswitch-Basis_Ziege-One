@@ -27,6 +27,9 @@ jobs:
           done
       - name: Firmware RC_Multiswitch unveraendert (FIRMWARE.sha256)
         run: cd RC_Multiswitch && sha256sum -c --quiet FIRMWARE.sha256
+      # v5.24: Weboberflaeche wird gzip-komprimiert gesendet (webui_gz.h)
+      - name: Weboberflaeche komprimiert aktuell (webui_gz.h)
+        run: python3 RC_Multiswitch/webui_gz.py --check
       - name: Host-Tests
         run: sh RC_Multiswitch/src/RC_Common/tests/run_tests.sh
 

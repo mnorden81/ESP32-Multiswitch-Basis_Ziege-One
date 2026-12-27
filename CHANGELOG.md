@@ -8,6 +8,7 @@ Hardware und Grundlage der Firmware stammen von Der RC-Modellbauer (Ziege-One), 
 
 ### v5.24 (RC_Common 1.14.0)
 - Gleiche Firmware wie RC-Multiswitch C3/S3 v5.24: dort zwei getrennte Leckagesensoren (UART B und C) und die neue Versorgung „Modul S8050“ für das rote Wassersensor-Modul. Basis und TXRX haben keinen UART B/C, für diese Platinen ändert sich im Betrieb nichts.
+- Weboberfläche wird gzip-komprimiert gesendet (webui_gz.h, erzeugt von webui_gz.py im Sketch-Ordner), spart rund 55 KB Flash. Nach Änderungen an der Seite in webui.h: `python3 webui_gz.py` im Sketch-Ordner ausführen.
 - Noch nicht auf Hardware getestet.
 
 ### v5.23 (RC_Common 1.12.2)
