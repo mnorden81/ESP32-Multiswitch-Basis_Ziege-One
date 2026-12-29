@@ -249,6 +249,7 @@ main{max-width:560px;margin:0 auto;padding:20px 14px 60px}
         <select id="sel-board" onchange="onBoardChange()">
           <option value="0">Basis (D1 Mini, Ausg&auml;nge GPIO 18&ndash;27)</option>
           <option value="1">TXRX (ULN2803A / TBD62083)</option>
+          <option value="2">Nachbau D1 (wie TXRX, Ausg&auml;nge 1&ndash;8 umgekehrt)</option>
         </select>
       </div>
       <div class="mono" id="board-pins" style="font-size:12px;line-height:1.7;margin-top:4px"></div>
@@ -942,7 +943,7 @@ function showBoard(d){
     `CRSF/SBUS: RX ${b.rx} / TX ${b.tx}<br>Ausg&auml;nge 1&ndash;8: GPIO ${(b.out||[]).join(', ')}<br>`+
     `Status-LED: ${b.led}<br>WLAN beim Start: ${b.wifi}`;
   $('board-help').textContent=d.board_select
-    ?'Der Chip wird automatisch erkannt. Basis und TXRX haben denselben Chip, deshalb hier wählen. Die Ausgangspins wechseln nach einem Neustart.'
+    ?'Der Chip wird automatisch erkannt. Basis, TXRX und Nachbau D1 haben denselben Chip, deshalb hier wählen. Die Ausgangspins wechseln nach einem Neustart.'
     :'Diese Platine erkennt die Firmware automatisch am Chip.';
 }
 async function onBoardChange(){

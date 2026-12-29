@@ -111,12 +111,15 @@
   // (bis v3.17 eigene Ordner MultiSwitch_ESP32_V3 und _TXRX)
   #define BOARD_CHIP "ESP32"
   #define BOARD_SELECTABLE 1
-  static constexpr uint8_t BOARD_VARIANT_COUNT = 2;
-  static constexpr const char* BOARD_VARIANT_NAMES[2] = {"Basis", "TXRX"};
-  // 0 = Basis (ESP32 D1 Mini), 1 = TXRX (ULN2803A / TBD62083)
-  static constexpr uint8_t BOARD_OUT_PINS[2][8] = {
+  static constexpr uint8_t BOARD_VARIANT_COUNT = 3;
+  static constexpr const char* BOARD_VARIANT_NAMES[3] = {"Basis", "TXRX", "Nachbau D1"};
+  // 0 = Basis (ESP32 D1 Mini), 1 = TXRX (ULN2803A / TBD62083),
+  // 2 = Nachbau D1 (v5.26, Nachbau-ZiegeOne-ESP32D1 Switch): Schaltung wie TXRX,
+  //     Reihenfolge umgekehrt, damit von der Steckseite 1-8 von links nach rechts
+  static constexpr uint8_t BOARD_OUT_PINS[3][8] = {
       {18, 19, 21, 22, 23, 25, 26, 27},
-      {27, 25,  5, 23, 19, 18, 26, 33}};
+      {27, 25,  5, 23, 19, 18, 26, 33},
+      {33, 26, 18, 19, 23,  5, 25, 27}};
   // 16 LEDC-Kanaele: alle Ausgaenge mit PWM
   static constexpr bool OutPwm[8] = {true, true, true, true, true, true, true, true};
 

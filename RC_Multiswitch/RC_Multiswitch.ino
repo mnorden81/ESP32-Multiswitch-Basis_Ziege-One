@@ -74,7 +74,8 @@
 #include "src/RC_Common/factory_reset.h"   // v5.07
 #include "src/RC_Common/leak_sensor.h"     // v5.08
 
-constexpr uint16_t Version = 525; // 5.25 - CRSF Parameter Version Number
+constexpr uint16_t Version = 526; // 5.26 - CRSF Parameter Version Number
+// v5.26: Platine "Nachbau D1" (wie TXRX, Ausgangsreihenfolge umgekehrt).
 // v5.21: RC-System 3 (HoTT SBUS) entfernt (Einkanal "Normal" rechnete bei HoTT
 //        nicht um). Gespeicherte 3 wird beim Laden zu 0 (FrSky).
 // v5.14: Alte Reste raus (Kartentitel "NEU v2.00", leeres saveRc(), Alias AP_IP_STR).
@@ -1152,7 +1153,7 @@ static void buildLuaMenu() {
     m.info(25, 2, "LED Farbfolge", "keine RGB-LED")->view = luaHideAlways;
 #endif
 #if BOARD_SELECTABLE
-    m.select(26, 2, "Platine (Neustart)", "Basis (D1 Mini);TXRX", luaGetBoard, luaSetBoard);   // v5.00
+    m.select(26, 2, "Platine (Neustart)", "Basis (D1 Mini);TXRX;Nachbau D1", luaGetBoard, luaSetBoard);   // v5.00
 #else
     m.info(26, 2, "Platine", BOARD_VARIANT_NAMES[0]);   // v5.00: C3/S3 automatisch
 #endif
