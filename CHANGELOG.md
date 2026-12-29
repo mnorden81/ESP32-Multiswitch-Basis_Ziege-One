@@ -7,7 +7,7 @@ Hardware und Grundlage der Firmware stammen von Der RC-Modellbauer (Ziege-One), 
 ## RC_Multiswitch (Basis und TXRX, ab v5.00)
 
 ### v5.26 (RC_Common 1.14.1)
-- **Neue Platine „Nachbau D1“** (nur klassischer ESP32) für den Switch aus Nachbau-ZiegeOne-ESP32D1-Sound-Switch. Schaltung wie TXRX, aber die Ausgänge 1–8 liegen in umgekehrter Reihenfolge (Ausgang 1 = GPIO 33 … Ausgang 8 = GPIO 27), damit sie von der Steckseite gelesen von links nach rechts laufen. Auswahl in der Weboberfläche (RC → Platine) oder im Lua „Platine (Neustart)“, wirkt nach Neustart. Basis und TXRX bleiben unverändert.
+- **Platinenwahl beim klassischen ESP32 neu benannt und ergänzt:** „Basis“ heißt jetzt **„RC-Modellbauer D1“** (ESP32-SBus-Switch von Ziege-One, Ausgänge GPIO 18–27, unverändert). Neu ist **„Nachbau-TXRX-D1“** für den Switch aus Nachbau-ZiegeOne-ESP32D1-Sound-Switch: RX/TX auf der Platine, Ausgang 1–8 = GPIO 33, 26, 18, 19, 23, 5, 25, 27, damit die Ausgänge von der Steckseite gelesen 1–8 von links nach rechts laufen. Die frühere Platine „TXRX“ entfällt; wer sie gespeichert hatte, hat jetzt „Nachbau-TXRX-D1“. Auswahl in der Weboberfläche (RC → Platine) oder im Lua „Platine (Neustart)“, wirkt nach Neustart.
 - Noch nicht auf Hardware getestet.
 
 ### v5.25 (RC_Common 1.14.1)

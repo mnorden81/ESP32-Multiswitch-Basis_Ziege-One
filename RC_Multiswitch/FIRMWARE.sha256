@@ -1,9 +1,9 @@
 # Firmware RC-Multiswitch: Pruefsummen der Sketch-Dateien (ohne src/RC_Common, eigenes MANIFEST).
 # Gleiche Datei in RC-Multiswitch-ESP32-C3, RC-Multiswitch-ESP32-S3 und ESP32-Multiswitch-Basis_Ziege-One.
 # Nach jeder Aenderung neu erzeugen: sha256sum RC_Multiswitch.ino board_config.h webui.h blink_presets.h webui_gz.h webui_gz.py
-6d1afe222fdbef895317155022fdc6329964970b74d9982a146c940f75f04666  RC_Multiswitch.ino
-b2830b980c9a6b4207b71d959ef72e1b3b4e5068f86f1940b24712bbd211d532  board_config.h
-79fa1e79a83aa26936203c782c93ebf26a3a2bb7e74d26ed921bf2fe1585b0d6  webui.h
+aadd685c2c7a8d75d8df387a9bb4b585f952cb144b0fb94f626e6e1546d43d27  RC_Multiswitch.ino
+694c924e564a3773872a7c8fa6e4e8913ec676213148e8aefecae0c5bc5fbfe5  board_config.h
+582eacd5f563b42275f79261a9e06e2bb4c5b64c6767c5eba3bf6e281edf7fae  webui.h
 88e7f8edc778389dce4f4dfd9eb89c6a002da6ee4a72050133801d690016406f  blink_presets.h
-f04ca874d36fbdbd7bf44f287ebadaa9d52a8852b6830406b1c729e45c29fc85  webui_gz.h
+97c440654764a27594978dbe2823b023f2ac36160f90ef4f94b7fdd23927bd82  webui_gz.h
 587ce055e7b35c95d6ba8e78bdf8669fca8813fd339352c00d0145705a4c701f  webui_gz.py
