@@ -112,11 +112,15 @@
   #define BOARD_CHIP "ESP32"
   #define BOARD_SELECTABLE 1
   static constexpr uint8_t BOARD_VARIANT_COUNT = 2;
-  static constexpr const char* BOARD_VARIANT_NAMES[2] = {"Basis", "TXRX"};
-  // 0 = Basis (ESP32 D1 Mini), 1 = TXRX (ULN2803A / TBD62083)
+  static constexpr const char* BOARD_VARIANT_NAMES[2] = {"RC-Modellbauer D1", "Nachbau-TXRX-D1"};
+  // 0 = RC-Modellbauer D1 (ESP32-SBus-Switch von Ziege-One, bis v5.25 "Basis")
+  // 1 = Nachbau-TXRX-D1 (v5.26, Switch aus Nachbau-ZiegeOne-ESP32D1-Sound-Switch,
+  //     RX/TX auf der Platine, Ausgaenge so, dass sie von der Steckseite 1-8
+  //     von links nach rechts laufen). Ersetzt die fruehere Platine "TXRX"
+  //     (27,25,5,23,19,18,26,33): eine gespeicherte 1 ist jetzt Nachbau-TXRX-D1.
   static constexpr uint8_t BOARD_OUT_PINS[2][8] = {
       {18, 19, 21, 22, 23, 25, 26, 27},
-      {27, 25,  5, 23, 19, 18, 26, 33}};
+      {33, 26, 18, 19, 23,  5, 25, 27}};
   // 16 LEDC-Kanaele: alle Ausgaenge mit PWM
   static constexpr bool OutPwm[8] = {true, true, true, true, true, true, true, true};
 

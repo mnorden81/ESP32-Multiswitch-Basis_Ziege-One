@@ -242,13 +242,13 @@ main{max-width:560px;margin:0 auto;padding:20px 14px 60px}
 
   <!-- RC -->
   <div id="tab-rc" style="display:none">
-    <!-- NEU v5.00: Platine (nur klassischer ESP32: Basis D1 Mini oder TXRX) -->
+    <!-- NEU v5.00: Platine (nur klassischer ESP32; v5.26: RC-Modellbauer D1 oder Nachbau-TXRX-D1) -->
     <div class="card">
       <div class="card-title">Platine</div>
       <div class="row" id="row-board"><label>Platine</label>
         <select id="sel-board" onchange="onBoardChange()">
-          <option value="0">Basis (D1 Mini, Ausg&auml;nge GPIO 18&ndash;27)</option>
-          <option value="1">TXRX (ULN2803A / TBD62083)</option>
+          <option value="0">RC-Modellbauer D1 (Ausg&auml;nge GPIO 18&ndash;27)</option>
+          <option value="1">Nachbau-TXRX-D1 (Nachbau Ziege-One ESP32D1 Switch)</option>
         </select>
       </div>
       <div class="mono" id="board-pins" style="font-size:12px;line-height:1.7;margin-top:4px"></div>
@@ -933,7 +933,8 @@ async function releaseAll(){
 }
 
 // NEU v5.00: Platine. Chip (C3/S3/ESP32) erkennt die Firmware selbst,
-// beim klassischen ESP32 waehlt man hier Basis oder TXRX (wirkt nach Neustart).
+// beim klassischen ESP32 waehlt man hier die Platine (v5.26: RC-Modellbauer D1
+// oder Nachbau-TXRX-D1, wirkt nach Neustart).
 function showBoard(d){
   $('row-board').style.display=d.board_select?'':'none';
   if(d.board_select) $('sel-board').value=d.board;
@@ -942,7 +943,7 @@ function showBoard(d){
     `CRSF/SBUS: RX ${b.rx} / TX ${b.tx}<br>Ausg&auml;nge 1&ndash;8: GPIO ${(b.out||[]).join(', ')}<br>`+
     `Status-LED: ${b.led}<br>WLAN beim Start: ${b.wifi}`;
   $('board-help').textContent=d.board_select
-    ?'Der Chip wird automatisch erkannt. Basis und TXRX haben denselben Chip, deshalb hier wählen. Die Ausgangspins wechseln nach einem Neustart.'
+    ?'Der Chip wird automatisch erkannt. RC-Modellbauer D1 und Nachbau-TXRX-D1 haben denselben Chip, deshalb hier wählen. Die Ausgangspins wechseln nach einem Neustart.'
     :'Diese Platine erkennt die Firmware automatisch am Chip.';
 }
 async function onBoardChange(){
