@@ -65,6 +65,10 @@ extern void          nvsReset();
 extern bool          g_wifi_auto;          // NEU v2.00
 extern uint16_t      g_wifi_auto_timeout;  // NEU v2.00
 extern bool          g_wifi_always_on;     // NEU v2.02
+#if defined(WIFI_BOOT_PIN)
+bool wifiJumperUsed();   // .ino, v5.27: GPIO13-Jumper (nur RC-Modellbauer D1)
+bool wifiJumperOn();
+#endif
 
 // ============================================================
 //  Debug
@@ -589,6 +593,12 @@ main{max-width:560px;margin:0 auto;padding:20px 14px 60px}
       <input type="file" id="ota-file" accept=".bin,application/octet-stream" style="display:none" onchange="uploadOtaFile(this.files[0])">
       <div style="margin-top:8px;font-size:12px" id="ota-status"></div>
       <span style="color:var(--yellow);font-size:12px;display:block;margin-top:8px">&#9888; W&auml;hrend des Uploads die Spannungsversorgung des Moduls NICHT unterbrechen. Update m&ouml;glichst bei &uuml;ber ESC/Akku bestromtem Modul durchf&uuml;hren, nicht nur &uuml;ber USB – manche USB-Anschl&uuml;sse liefern beim Flash-Schreiben nicht genug Strom, ein dadurch ausgel&ouml;ster Reset bricht den Upload ab. Nach Erfolg startet das Modul automatisch neu, die WLAN-Verbindung bricht dabei kurz ab – das ist normal.</span>
+    </div>
+    <div class="card">
+      <div class="card-title">Neustart</div>
+      <button class="btn btn-ghost btn-sm" onclick="rcRestart('restart-msg')">&#8635; Modul neu starten</button>
+      <div id="restart-msg" style="margin-top:8px;font-size:12px"></div>
+      <span style="color:var(--sub);font-size:12px;display:block;margin-top:8px">Speichert offene Einstellungen und startet das Modul neu (auch im Lua-Men&uuml;: &bdquo;Neustart&ldquo;). Ein eingeschaltetes WLAN ist danach sofort wieder an, die Seite l&auml;dt neu, sobald das Modul antwortet.</span>
     </div>
     <div class="card">
       <div class="card-title">Werkseinstellungen</div>
@@ -1163,12 +1173,7 @@ async function onRcChange(){
     body:JSON.stringify({rc_system:newRc})});
   const hint=$('rc-hint');
   if(needsRestart){
-    api('/api/restart',{method:'POST'});
-    let s=5; hint.style.color='var(--yellow)';
-    const t=setInterval(()=>{
-      hint.textContent='Neustart… Verbinde in '+s+'s';
-      if(--s<0){clearInterval(t);window.location.reload();}
-    },1000);
+    rcRestart(hint);   // v5.27: wartet, bis das Modul wieder antwortet
   } else {
     hint.textContent='Gespeichert.'; hint.style.color='var(--green)';
     setTimeout(()=>{hint.textContent='';},2000);
@@ -1239,14 +1244,9 @@ async function onSportChange(){
       sport_src:parseInt($('sel-sport-src').value)})});
   const h=$('port-hint'); h.textContent='LiPo-Einstellung gespeichert.'; h.style.color='var(--green)';
 }
-function restartForPorts(){
-  api('/api/restart',{method:'POST'});
-  let s=5; const h=$('port-hint'); h.style.color='var(--yellow)';
-  const t=setInterval(()=>{
-    h.textContent='Neustart… Verbinde in '+s+'s';
-    if(--s<0){clearInterval(t);window.location.reload();}
-  },1000);
-}
+// v5.27: gemeinsamer Neustart (rc_common.js): Seite laedt neu, sobald das
+// Modul wieder antwortet; ein eingeschaltetes WLAN bleibt an
+function restartForPorts(){ rcRestart($('port-hint')); }
 async function onAdrChange(){
   await api('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({modul_adress:parseInt($('sel-adr').value)})});
@@ -1731,7 +1731,14 @@ static void handleConfig() {
         j += "\"board_info\":{\"name\":\"" + String(boardName()) + "\",\"chip\":\"" BOARD_CHIP "\",";
         j += "\"rx\":" + String(UART_A_RX) + ",\"tx\":" + String(UART_A_TX) + ",\"out\":[";
         for (int i = 0; i < 8; i++) { if (i) j += ","; j += String(OutPin[i]); }
+#if defined(WIFI_BOOT_PIN)
+        // v5.27: GPIO13-Jumper nur auf RC-Modellbauer D1
+        j += "],\"led\":\"" BOARD_LED_TEXT "\",\"wifi\":\"" + String(wifiJumperUsed()
+             ? "Jumper GPIO 13 auf GND (beim Start oder im Betrieb), Dauerhaft an oder Auto-WLAN"
+             : "Dauerhaft an oder Auto-WLAN") + "\"},";
+#else
         j += "],\"led\":\"" BOARD_LED_TEXT "\",\"wifi\":\"" BOARD_WIFI_TEXT "\"},";
+#endif
         // v5.01: Funk (wirkt nach Neustart)
         j += "\"funk_id\":" + String(g_funk.id) + ",\"funk_ch\":" + String(g_funk.ch);
         j += ",\"funk_pwr\":" + String(g_funk.pwr) + ",\"funk_rate\":" + String(g_funk.rateMs);
@@ -2042,11 +2049,11 @@ static void handleOutput() {
 // ============================================================
 //  API: /api/restart
 // ============================================================
+// v5.27: RC_Common rc_restart.h - Antwort geht hinaus, 500 ms spaeter
+// speichert rcRestartLoop() und startet neu (WLAN-AP bleibt an, wenn er an war)
 static void handleRestart() {
-  storageSave();
     sendOk();
-    delay(200);
-    ESP.restart();
+    rcRestartRequest();
 }
 
 // ============================================================
@@ -2133,11 +2140,13 @@ void webui_init() {
     // v4.00: WifiPin (GPIO13) entfaellt auf den C3/S3-Platinen.
     // v4.01: Umschalten zur Laufzeit per BOOT-Taster (bootButtonCheck() in der .ino).
     // v5.00: Basis/TXRX wieder mit GPIO13 (WIFI_BOOT_PIN, beim Start auf GND = AP an).
-    if (g_wifi_always_on) {
+    // v5.27: nach einem gewollten Neustart mit eingeschaltetem AP (Web, Lua,
+    // Update) sofort wieder an (RC_Common rc_restart.h)
+    if (g_wifi_always_on || rcRestartKeepAp()) {
         webui_enableAP();
     }
 #if defined(WIFI_BOOT_PIN)
-    else if (digitalRead(WIFI_BOOT_PIN) == LOW) {
+    else if (wifiJumperOn()) {   // v5.27: nur RC-Modellbauer D1
         webui_enableAP();
     }
 #endif

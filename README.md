@@ -10,7 +10,7 @@ Das Modul empfängt Schaltbefehle über CRSF (ExpressLRS/TBS Crossfire, bidirekt
 - ab v3: zusätzliche Kanalquellen MKan1/MKan2 und bis zu 3 Konfigurationen je Ausgang
 - Failsafe je Ausgang (ab v5.12): bei Signalverlust Aus, Halten, An oder Blinken (langsam, schnell, Blitz) mit eigenem PWM-Wert. PWM-Quelle wahlweise Festwert, MWprop (Widget) oder RC-Kanal 1–16 (Poti/Schieber).
 - Tipp: Alle Module haben im WLAN dieselbe Adresse 192.168.1.1. Fehlen nach einem Update oder Modulwechsel Einstellungen in der Weboberfläche (z. B. die Leck-Zeilen), hat der Browser noch eine alte Datei zwischengespeichert: Seite mit **Strg+F5** neu laden.
-- Werkseinstellung (ab v5.07) über die Web-UI (Reiter WiFi) oder den Lua-Ordner „Werkseinstellung“, mit Rückhol-Kopie. Basis und TXRX haben keine BOOT-Taste, das WLAN geht dort über GPIO 13 beim Einschalten an.
+- Werkseinstellung (ab v5.07) über die Web-UI (Reiter WiFi) oder den Lua-Ordner „Werkseinstellung“, mit Rückhol-Kopie. Die D1-Platinen haben keine BOOT-Taste. Auf „RC-Modellbauer D1“ schaltet der Jumper an GPIO 13 (gegen GND) das WLAN ein, beim Start und ab v5.27 auch im Betrieb; abgezogen gelten wieder die WLAN-Einstellungen. Auf „Nachbau-TXRX-D1“ hat GPIO 13 keine Funktion.
 - Fertige Firmware: [PiperPilot Web-Flasher](https://mnorden81.github.io/PiperPilot-Web-Flasher/), Modul „RC-Multiswitch“, Board „ESP32 (Basis/TXRX)“.
 
 Dieses Repository enthält nur noch die aktuelle Firmware:
@@ -122,7 +122,7 @@ Ein anderes OTA-Schema wie „Minimal SPIFFS“ geht auch, aber beim Wechsel des
 ### Weg 3: Update per WLAN (OTA)
 
 1. Die Datei `<Sketch>.ino.bin` besorgen: aus dem [neuesten Release](https://github.com/mnorden81/RC-Multiswitch-ESP32-S3/releases/latest) (Datei `esp32-app.bin`, die Releases liegen im Repo RC-Multiswitch-ESP32-S3), aus Weg 4 (Schritte 1–4) oder in der Arduino IDE mit **Sketch → Kompilierte Binärdatei exportieren** (liegt dann im Sketch-Ordner unter `build/`). Nicht die `.merged.bin` nehmen.
-2. WLAN des Moduls einschalten (ab Werk „WLAN dauerhaft aktiv“; sonst GPIO 13 beim Einschalten auf GND oder automatisch ohne RC-Signal). Name **MultiSwitch**, Passwort `123456789` (falls nicht geändert).
+2. WLAN des Moduls einschalten (ab Werk „WLAN dauerhaft aktiv“; sonst auf „RC-Modellbauer D1“ Jumper GPIO 13 auf GND, auch im Betrieb, oder Auto-WLAN ohne RC-Signal, ab Werk aus). Name **MultiSwitch**, Passwort `123456789` (falls nicht geändert).
 3. Mit Handy oder PC in dieses WLAN gehen und im Browser http://192.168.1.1 öffnen.
 4. Reiter **WiFi**, Karte **Firmware-Update (OTA)**: die `.bin`-Datei auswählen und hochladen. Das Modul startet danach neu, die Einstellungen bleiben erhalten.
 

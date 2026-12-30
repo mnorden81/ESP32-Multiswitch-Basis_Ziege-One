@@ -73,8 +73,9 @@
 #include "src/RC_Common/funk_link.h"       // v5.01
 #include "src/RC_Common/factory_reset.h"   // v5.07
 #include "src/RC_Common/leak_sensor.h"     // v5.08
+#include "src/RC_Common/rc_restart.h"      // v5.27: einheitlicher Neustart
 
-constexpr uint16_t Version = 526; // 5.26 - CRSF Parameter Version Number
+constexpr uint16_t Version = 527; // 5.27 - CRSF Parameter Version Number
 // v5.26: Platinen "RC-Modellbauer D1" (bisher Basis) und "Nachbau-TXRX-D1"
 //        (ersetzt TXRX, Ausgangsreihenfolge umgekehrt).
 // v5.21: RC-System 3 (HoTT SBUS) entfernt (Einkanal "Normal" rechnete bei HoTT
@@ -308,7 +309,7 @@ char        g_device_name[24]   = "MultiSwitch";    // NEU V1.4: Geraetename im 
 // sondern erst nach g_wifi_auto_timeout Sekunden OHNE gueltiges RC-Signal -
 // bei normal gebundenem Sender bleibt WLAN also weiterhin aus, anders als
 // beim Soundmodul, das WLAN dort unabhaengig vom RC-Signal sofort startet.
-bool     g_wifi_auto         = true;
+bool     g_wifi_auto         = false;   // v5.27: ab Werk aus (alle Module gleich), gespeicherte Werte bleiben
 uint16_t g_wifi_auto_timeout = 60;   // Sekunden, gueltiger Bereich 5-240
 
 // WLAN dauerhaft aktiv (NEU v2.02, uebernommen aus dem Soundmodul-Projekt
@@ -531,7 +532,7 @@ void nvsReset() {
     strncpy(g_wifi_pass,   "123456789",   sizeof(g_wifi_pass)-1);
     strncpy(g_wifi_ip,     "192.168.1.1", sizeof(g_wifi_ip)-1);
     strncpy(g_device_name, "MultiSwitch", sizeof(g_device_name)-1);  // NEU V1.4
-    g_wifi_auto = true; g_wifi_auto_timeout = 60;    // NEU v2.00, Default AN seit v2.01
+    g_wifi_auto = false; g_wifi_auto_timeout = 60;   // v5.27: Default AUS (v2.01-v5.26 AN)
     g_wifi_always_on = true;                         // NEU v2.02
     for (int i = 0; i < 2; i++) { g_port_role[i] = UROLE_CRSF; g_port_baud[i] = uartRoleDefaultBaud(UROLE_CRSF); }  // v4.05
     g_led_rgb = STATUS_LED_RGB_DEFAULT;   // v4.10
@@ -909,7 +910,7 @@ static void luaViewFunkInfo(uint8_t, LuaView& v, char* buf) {
 // Argument die Ausgang- bzw. UART-Nummer. Schreiben ist auf min/max der
 // gerade gesendeten Ansicht begrenzt.
 static constexpr uint8_t OUTS_FI          = 5;    // v5.05: Ordner "Ausgaenge"
-static constexpr uint8_t CRSF_PARAM_COUNT = 59;   // v5.24: Leck UART C (54-59); v5.06: +3 LiPo (35-37), v5.07: Werkseinstellung (38-41), v5.08: Leck (42-46), v5.10: Leck Schwelle (47), v5.12: PWM Kanal, Failsafe, Leck-Aktion (48-53)
+static constexpr uint8_t CRSF_PARAM_COUNT = 60;   // v5.27: Neustart (60), v5.24: Leck UART C (54-59); v5.06: +3 LiPo (35-37), v5.07: Werkseinstellung (38-41), v5.08: Leck (42-46), v5.10: Leck Schwelle (47), v5.12: PWM Kanal, Failsafe, Leck-Aktion (48-53)
 static LuaItem luaItems[CRSF_PARAM_COUNT + 1];
 static LuaMenu luaMenu(luaItems, CRSF_PARAM_COUNT + 1);
 
@@ -933,6 +934,10 @@ static void    luaSetLedRgb(uint8_t, uint8_t v) { g_led_rgb = (v == 0); nvsSave(
 // v5.00: Platine (nur klassischer ESP32 waehlbar), wirkt nach Neustart
 static uint8_t luaGetBoard(uint8_t)            { return g_board; }
 static void    luaSetBoard(uint8_t, uint8_t v) { g_board = boardClamp(v); nvsSave(); }
+// v5.27: Lua "Neustart" (RC_Common rc_restart.h): speichert und startet 500 ms
+// spaeter neu, ein eingeschaltetes WLAN bleibt an
+static uint8_t luaGetRestart(uint8_t)            { return rcRestartPending() ? 1 : 0; }
+static void    luaSetRestart(uint8_t, uint8_t v) { if (v) rcRestartRequest(); }
 
 static void luaShowGlobalFolder(uint8_t, LuaView& v, char* buf) {
     snprintf(buf, LUA_VIEW_BUF, "Global (Adr %d)", (int)modul_adress);
@@ -1225,7 +1230,9 @@ static void buildLuaMenu() {
     static_assert(OUTS_FI + 10 + 1 == 16, "Lua-Feldnummern nicht lueckenlos");
     // v5.24: zweiter Leckagesensor an UART C (54-59)
     leakLuaAdd(m, 54, 20, &LEAK2_HOOKS, 1, 'C');
-    static_assert(42 + LEAK_LUA_FIELDS - 1 + 6 + LEAK_LUA_FIELDS == CRSF_PARAM_COUNT, "Lua-Feldnummern nicht lueckenlos");
+    // v5.27: Neustart (wie CRSF-Router), wirkt 500 ms nach der Antwort
+    m.select(60, 0, "Neustart", "Nein;Jetzt", luaGetRestart, luaSetRestart);
+    static_assert(42 + LEAK_LUA_FIELDS - 1 + 6 + LEAK_LUA_FIELDS + 1 == CRSF_PARAM_COUNT, "Lua-Feldnummern nicht lueckenlos");
 }
 
 // ======== Webinterface ==========================================
@@ -1236,6 +1243,11 @@ static void buildLuaMenu() {
 
 static bool leakActionActive(unsigned long now);   // v5.12, fuer /api/status
 #include "webui.h"
+
+// v5.27: einheitlicher Neustart (RC_Common rc_restart.h). Vor dem Neustart
+// offene Einstellungen speichern; war der WLAN-AP an, ist er danach sofort
+// wieder an (webui_init()).
+static const RcRestartConfig RESTART_CFG = {storageSave, nullptr, webui_isApActive};
 
 // ======== WLAN-Auto-Failsafe (NEU v2.00) ========================
 // Schaltet NUR ein, nie automatisch wieder aus: einmal aktiviertes WLAN
@@ -1254,6 +1266,31 @@ static void wifiFailsafeCheck() {
                       (unsigned)g_wifi_auto_timeout);
         webui_enableAP();
     }
+}
+
+// ======== WLAN-Jumper GPIO13 (v5.27) =============================
+// Nur Platine 0 "RC-Modellbauer D1" (Setup-Jumper der Ziege-One-Platine).
+// Gesteckt (beim Start oder im Betrieb) = WLAN an. Im Betrieb abgezogen =
+// die Einstellungen gelten wieder: "Dauerhaft an" laesst den AP an, sonst
+// geht er aus und der Auto-Failsafe zaehlt neu. 0,5 s entprellt (RC_Common
+// WifiJumper). Auf "Nachbau-TXRX-D1" hat GPIO13 keine Funktion.
+#if defined(WIFI_BOOT_PIN)
+static WifiJumper wifiJumper;
+bool wifiJumperUsed() { return g_board_boot == 0; }
+bool wifiJumperOn()   { return wifiJumperUsed() && digitalRead(WIFI_BOOT_PIN) == LOW; }
+#endif
+static void wifiJumperCheck() {
+#if defined(WIFI_BOOT_PIN)
+    if (!wifiJumperUsed()) return;
+    uint8_t ev = wifiJumper.update(digitalRead(WIFI_BOOT_PIN) == LOW, millis());
+    if (ev == WJ_EV_ON && !webui_isApActive()) {
+        Serial.println("GPIO13-Jumper gesteckt: WLAN-AP ein");
+        webui_enableAP();
+    } else if (ev == WJ_EV_OFF && !g_wifi_always_on && webui_isApActive()) {
+        Serial.println("GPIO13-Jumper abgezogen: WLAN-AP aus (Einstellungen gelten)");
+        webui_disableAP();
+    }
+#endif
 }
 
 // ======== BOOT-Taster (NEU v4.01) ===============================
@@ -1445,6 +1482,7 @@ void setup() {
     Serial.begin(115200);
     nvsLoad();
     rcFactoryBegin(FACTORY_CFG);   // v5.07
+    rcRestartBegin(RESTART_CFG);   // v5.27: liest den WLAN-Merker vom letzten Neustart
 
     RC_System_boot = RC_System;
     // v5.00: Ausgangspins der gewaehlten Platine
@@ -1524,7 +1562,9 @@ void setup() {
     statusLed.begin(STATUS_LED_PIN, false);
 #endif
 #if defined(WIFI_BOOT_PIN)
-    pinMode(WIFI_BOOT_PIN, INPUT_PULLUP);  // v5.00: Basis/TXRX, GND beim Start = AP an (kein BOOT-Taster)
+    pinMode(WIFI_BOOT_PIN, INPUT_PULLUP);  // v5.00: GND beim Start = AP an, v5.27 nur RC-Modellbauer D1, auch im Betrieb
+    delay(2);                              // Pullup einschwingen lassen
+    wifiJumper.begin(wifiJumperOn(), millis());
 #else
     pinMode(BOOT_BTN_PIN, INPUT_PULLUP);   // v4.01: BOOT-Taster fuer den WLAN-AP
 #endif
@@ -1540,9 +1580,11 @@ void setup() {
 void loop() {
 
     rcFactoryLoop();     // v5.07: Werkseinstellung/Rueckholen, startet danach neu
+    rcRestartLoop();     // v5.27: Neustart aus Web/Lua, 500 ms nach der Antwort
     nvsProcessPending();
     wifiFailsafeCheck(); // NEU v2.00 - unbedingt am Loop-Anfang, damit auch der SBUS-Failsafe-Fruehausstieg unten ihn nicht ueberspringt
     bootButtonCheck();   // NEU v4.01 - aus demselben Grund am Loop-Anfang
+    wifiJumperCheck();   // v5.27: GPIO13-Jumper (nur RC-Modellbauer D1)
     uartPortsUpdate();   // NEU v4.04 - S.Port/GPS, tut nichts ohne diese Rolle
 
     if (rcIsCrsf(RC_System_boot)) {
