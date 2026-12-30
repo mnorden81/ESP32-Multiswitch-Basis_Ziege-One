@@ -309,7 +309,7 @@ char        g_device_name[24]   = "MultiSwitch";    // NEU V1.4: Geraetename im 
 // sondern erst nach g_wifi_auto_timeout Sekunden OHNE gueltiges RC-Signal -
 // bei normal gebundenem Sender bleibt WLAN also weiterhin aus, anders als
 // beim Soundmodul, das WLAN dort unabhaengig vom RC-Signal sofort startet.
-bool     g_wifi_auto         = true;
+bool     g_wifi_auto         = false;   // v5.27: ab Werk aus (alle Module gleich), gespeicherte Werte bleiben
 uint16_t g_wifi_auto_timeout = 60;   // Sekunden, gueltiger Bereich 5-240
 
 // WLAN dauerhaft aktiv (NEU v2.02, uebernommen aus dem Soundmodul-Projekt
@@ -532,7 +532,7 @@ void nvsReset() {
     strncpy(g_wifi_pass,   "123456789",   sizeof(g_wifi_pass)-1);
     strncpy(g_wifi_ip,     "192.168.1.1", sizeof(g_wifi_ip)-1);
     strncpy(g_device_name, "MultiSwitch", sizeof(g_device_name)-1);  // NEU V1.4
-    g_wifi_auto = true; g_wifi_auto_timeout = 60;    // NEU v2.00, Default AN seit v2.01
+    g_wifi_auto = false; g_wifi_auto_timeout = 60;   // v5.27: Default AUS (v2.01-v5.26 AN)
     g_wifi_always_on = true;                         // NEU v2.02
     for (int i = 0; i < 2; i++) { g_port_role[i] = UROLE_CRSF; g_port_baud[i] = uartRoleDefaultBaud(UROLE_CRSF); }  // v4.05
     g_led_rgb = STATUS_LED_RGB_DEFAULT;   // v4.10
@@ -1268,6 +1268,31 @@ static void wifiFailsafeCheck() {
     }
 }
 
+// ======== WLAN-Jumper GPIO13 (v5.27) =============================
+// Nur Platine 0 "RC-Modellbauer D1" (Setup-Jumper der Ziege-One-Platine).
+// Gesteckt (beim Start oder im Betrieb) = WLAN an. Im Betrieb abgezogen =
+// die Einstellungen gelten wieder: "Dauerhaft an" laesst den AP an, sonst
+// geht er aus und der Auto-Failsafe zaehlt neu. 0,5 s entprellt (RC_Common
+// WifiJumper). Auf "Nachbau-TXRX-D1" hat GPIO13 keine Funktion.
+#if defined(WIFI_BOOT_PIN)
+static WifiJumper wifiJumper;
+bool wifiJumperUsed() { return g_board_boot == 0; }
+bool wifiJumperOn()   { return wifiJumperUsed() && digitalRead(WIFI_BOOT_PIN) == LOW; }
+#endif
+static void wifiJumperCheck() {
+#if defined(WIFI_BOOT_PIN)
+    if (!wifiJumperUsed()) return;
+    uint8_t ev = wifiJumper.update(digitalRead(WIFI_BOOT_PIN) == LOW, millis());
+    if (ev == WJ_EV_ON && !webui_isApActive()) {
+        Serial.println("GPIO13-Jumper gesteckt: WLAN-AP ein");
+        webui_enableAP();
+    } else if (ev == WJ_EV_OFF && !g_wifi_always_on && webui_isApActive()) {
+        Serial.println("GPIO13-Jumper abgezogen: WLAN-AP aus (Einstellungen gelten)");
+        webui_disableAP();
+    }
+#endif
+}
+
 // ======== BOOT-Taster (NEU v4.01) ===============================
 // v5.07 (RC_Common FactoryButton): es zaehlt das Loslassen. Nach 2-5 s
 // schaltet es den WLAN-AP um (sofort, ohne nvsSave() - wie der Sofort-
@@ -1537,7 +1562,9 @@ void setup() {
     statusLed.begin(STATUS_LED_PIN, false);
 #endif
 #if defined(WIFI_BOOT_PIN)
-    pinMode(WIFI_BOOT_PIN, INPUT_PULLUP);  // v5.00: Basis/TXRX, GND beim Start = AP an (kein BOOT-Taster)
+    pinMode(WIFI_BOOT_PIN, INPUT_PULLUP);  // v5.00: GND beim Start = AP an, v5.27 nur RC-Modellbauer D1, auch im Betrieb
+    delay(2);                              // Pullup einschwingen lassen
+    wifiJumper.begin(wifiJumperOn(), millis());
 #else
     pinMode(BOOT_BTN_PIN, INPUT_PULLUP);   // v4.01: BOOT-Taster fuer den WLAN-AP
 #endif
@@ -1557,6 +1584,7 @@ void loop() {
     nvsProcessPending();
     wifiFailsafeCheck(); // NEU v2.00 - unbedingt am Loop-Anfang, damit auch der SBUS-Failsafe-Fruehausstieg unten ihn nicht ueberspringt
     bootButtonCheck();   // NEU v4.01 - aus demselben Grund am Loop-Anfang
+    wifiJumperCheck();   // v5.27: GPIO13-Jumper (nur RC-Modellbauer D1)
     uartPortsUpdate();   // NEU v4.04 - S.Port/GPS, tut nichts ohne diese Rolle
 
     if (rcIsCrsf(RC_System_boot)) {

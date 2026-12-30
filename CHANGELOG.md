@@ -10,6 +10,8 @@ Hardware und Grundlage der Firmware stammen von Der RC-Modellbauer (Ziege-One), 
 - **Neustart einheitlich (RC_Common 1.15.0).** Neue Taste „Modul neu starten“ im Reiter WLAN und neues Lua-Feld „Neustart“ (Nein/Jetzt, ID 60, wie beim CRSF-Router). Web, Lua, Firmware-Update und Werkseinstellung starten jetzt gleich neu: erst offene Einstellungen speichern, dann 0,5 s nach der Antwort neu starten.
 - **WLAN bleibt nach einem Neustart an.** War das WLAN vor dem Neustart an (auch nur per BOOT-Taste, GPIO13, Lua oder Auto-WLAN), ist es danach sofort wieder an. Vorher war es nach „Jetzt neu starten“ oder einem Update aus, solange ein RC-Signal anlag, und die Seite fand das Modul nicht mehr. Nach Strom aus gilt wie bisher „Dauerhaft an“.
 - Die Seite wartet nach einem Neustart oder Update, bis das Modul wieder antwortet, und lädt dann neu (vorher fest 5 bzw. 15 s).
+- **WLAN-Jumper GPIO 13 auf „RC-Modellbauer D1“ auch im Betrieb.** Gesteckt (beim Start oder im Betrieb) = WLAN an. Im Betrieb abgezogen = die Einstellungen gelten wieder: bei „Dauerhaft an“ bleibt das WLAN an, sonst geht es aus und der Auto-Failsafe zählt neu. 0,5 s entprellt (RC_Common `WifiJumper`). Auf „Nachbau-TXRX-D1“ hat GPIO 13 keine Funktion mehr (vorher wirkte er dort beim Start).
+- **WLAN-Werkseinstellung wie bei allen Modulen:** „Dauerhaft an“ ein, Auto-WLAN ohne RC-Signal aus (bisher ein). Gilt für neue Module und nach einer Werkseinstellung, gespeicherte Einstellungen bleiben.
 - Noch nicht auf Hardware getestet.
 
 ## v5.26 (RC_Common 1.14.1)

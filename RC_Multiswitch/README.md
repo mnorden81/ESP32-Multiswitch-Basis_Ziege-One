@@ -34,7 +34,7 @@ Board **ESP32 Dev Module**, Partition Scheme **Default 4MB with spiffs**. Datei 
 | Ausgang 7 | 26 | 26 |
 | Ausgang 8 | 27 | 33 |
 | Status-LED | GPIO 2 | GPIO 2 |
-| WLAN beim Start | GPIO 13 auf GND | GPIO 13 auf GND |
+| WLAN-Jumper | GPIO 13 auf GND (beim Start und im Betrieb, ab v5.27) | keiner (GPIO 13 ohne Funktion) |
 | BOOT-Taster | keiner (nur Reset) | keiner (nur Reset) |
 
 - UART B/C (Modulkette, S.Port, GPS) sind auf diesen Platinen nicht herausgeführt und in Web-UI und Lua ausgeblendet.

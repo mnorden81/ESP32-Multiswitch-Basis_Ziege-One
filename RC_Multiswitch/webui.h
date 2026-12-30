@@ -65,6 +65,10 @@ extern void          nvsReset();
 extern bool          g_wifi_auto;          // NEU v2.00
 extern uint16_t      g_wifi_auto_timeout;  // NEU v2.00
 extern bool          g_wifi_always_on;     // NEU v2.02
+#if defined(WIFI_BOOT_PIN)
+bool wifiJumperUsed();   // .ino, v5.27: GPIO13-Jumper (nur RC-Modellbauer D1)
+bool wifiJumperOn();
+#endif
 
 // ============================================================
 //  Debug
@@ -1727,7 +1731,14 @@ static void handleConfig() {
         j += "\"board_info\":{\"name\":\"" + String(boardName()) + "\",\"chip\":\"" BOARD_CHIP "\",";
         j += "\"rx\":" + String(UART_A_RX) + ",\"tx\":" + String(UART_A_TX) + ",\"out\":[";
         for (int i = 0; i < 8; i++) { if (i) j += ","; j += String(OutPin[i]); }
+#if defined(WIFI_BOOT_PIN)
+        // v5.27: GPIO13-Jumper nur auf RC-Modellbauer D1
+        j += "],\"led\":\"" BOARD_LED_TEXT "\",\"wifi\":\"" + String(wifiJumperUsed()
+             ? "Jumper GPIO 13 auf GND (beim Start oder im Betrieb), Dauerhaft an oder Auto-WLAN"
+             : "Dauerhaft an oder Auto-WLAN") + "\"},";
+#else
         j += "],\"led\":\"" BOARD_LED_TEXT "\",\"wifi\":\"" BOARD_WIFI_TEXT "\"},";
+#endif
         // v5.01: Funk (wirkt nach Neustart)
         j += "\"funk_id\":" + String(g_funk.id) + ",\"funk_ch\":" + String(g_funk.ch);
         j += ",\"funk_pwr\":" + String(g_funk.pwr) + ",\"funk_rate\":" + String(g_funk.rateMs);
@@ -2135,7 +2146,7 @@ void webui_init() {
         webui_enableAP();
     }
 #if defined(WIFI_BOOT_PIN)
-    else if (digitalRead(WIFI_BOOT_PIN) == LOW) {
+    else if (wifiJumperOn()) {   // v5.27: nur RC-Modellbauer D1
         webui_enableAP();
     }
 #endif
