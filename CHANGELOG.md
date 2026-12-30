@@ -6,7 +6,13 @@ Hardware und Grundlage der Firmware stammen von Der RC-Modellbauer (Ziege-One), 
 
 ## RC_Multiswitch (Basis und TXRX, ab v5.00)
 
-### v5.26 (RC_Common 1.14.1)
+### v5.27 (RC_Common 1.15.0)
+- **Neustart einheitlich (RC_Common 1.15.0).** Neue Taste „Modul neu starten“ im Reiter WLAN und neues Lua-Feld „Neustart“ (Nein/Jetzt, ID 60, wie beim CRSF-Router). Web, Lua, Firmware-Update und Werkseinstellung starten jetzt gleich neu: erst offene Einstellungen speichern, dann 0,5 s nach der Antwort neu starten.
+- **WLAN bleibt nach einem Neustart an.** War das WLAN vor dem Neustart an (auch nur per BOOT-Taste, GPIO13, Lua oder Auto-WLAN), ist es danach sofort wieder an. Vorher war es nach „Jetzt neu starten“ oder einem Update aus, solange ein RC-Signal anlag, und die Seite fand das Modul nicht mehr. Nach Strom aus gilt wie bisher „Dauerhaft an“.
+- Die Seite wartet nach einem Neustart oder Update, bis das Modul wieder antwortet, und lädt dann neu (vorher fest 5 bzw. 15 s).
+- Noch nicht auf Hardware getestet.
+
+## v5.26 (RC_Common 1.14.1)
 - **Platinenwahl beim klassischen ESP32 neu benannt und ergänzt:** „Basis“ heißt jetzt **„RC-Modellbauer D1“** (ESP32-SBus-Switch von Ziege-One, Ausgänge GPIO 18–27, unverändert). Neu ist **„Nachbau-TXRX-D1“** für den Switch aus Nachbau-ZiegeOne-ESP32D1-Sound-Switch: RX/TX auf der Platine, Ausgang 1–8 = GPIO 33, 26, 18, 19, 23, 5, 25, 27, damit die Ausgänge von der Steckseite gelesen 1–8 von links nach rechts laufen. Die frühere Platine „TXRX“ entfällt; wer sie gespeichert hatte, hat jetzt „Nachbau-TXRX-D1“. Auswahl in der Weboberfläche (RC → Platine) oder im Lua „Platine (Neustart)“, wirkt nach Neustart.
 - Noch nicht auf Hardware getestet.
 
