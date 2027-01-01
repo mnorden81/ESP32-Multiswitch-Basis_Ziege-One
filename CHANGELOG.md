@@ -4,6 +4,13 @@ Dieses Repo enthält nur noch **RC_Multiswitch** (`RC_Multiswitch/`) für die Pl
 
 Hardware und Grundlage der Firmware stammen von Der RC-Modellbauer (Ziege-One), siehe README.
 
+## v5.29 (RC_Common 1.15.1)
+- **Fix: Funk (ESP-NOW) brach nach 1–2 Minuten dauerhaft ab, alle Sensoren gingen verloren (RC_Common 1.15.1).** Aufgefallen am RC-Modellbauer-Soundmodul (D1 Mini) als Zentrale: Nach einem kurzen Stau im Funkteil startete die Selbstheilung ESP-NOW neu, danach war die Warteschlange sofort wieder voll, und das Modul startete den Funk bis zu 8-mal pro Sekunde neu. Es kam nichts mehr durch, die Teilnehmer gingen in den Failsafe und die WebUI war kaum noch erreichbar.
+- Jetzt sind höchstens 6 Pakete gleichzeitig unterwegs. Ist das Funkteil voll, wird ein Paket ausgelassen (das nächste Kanal-Frame kommt wenige ms später), das gilt nicht mehr als Fehler. Neu gestartet wird nur noch, wenn 2 s lang gar keine Quittung kommt oder 50 echte Sendefehler hintereinander auftreten, und höchstens einmal je 10 s.
+- Das serielle Protokoll nennt beim ersten Sendefehler und bei jedem Neustart den genauen Fehler, offene Pakete und freien Speicher; `/api/funk` hat dazu `lasterr` und `txbusy`.
+- Gleicher Funk-Code in allen Modulen mit Funk, deshalb überall mit dieser Version.
+- Noch nicht auf Hardware getestet.
+
 ## RC_Multiswitch (Basis und TXRX, ab v5.00)
 
 ### v5.28 (RC_Common 1.15.0)
