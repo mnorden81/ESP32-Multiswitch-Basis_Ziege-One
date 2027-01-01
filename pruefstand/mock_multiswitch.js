@@ -161,7 +161,7 @@ PST.register('mock_multiswitch', function (variant, ctx) {
   function q(x) { var k = c.out[x].kanal; return k < 20 ? 0 : k < 40 ? 1 : k < 60 ? 2 : k < 88 ? 3 : 4; }
   function nr(x) { var k = c.out[x].kanal; return k < 20 ? k + 1 : k < 40 ? k - 19 : k < 60 ? k - 39 : k < 88 ? k - 79 : k - 87; }
   function setQN(x, qq, n) { var i = Math.max(0, n - 1); c.out[x].kanal = [Math.min(i, 7), 20 + Math.min(i, 15), 40 + Math.min(i, 15), 80 + Math.min(i, 7), 88 + Math.min(i, 7)][qq]; }
-  function pwmModus(x) { var p = c.out[x].pwm; return p >= 300 && p <= 315 ? 2 : (p >= 200 && p <= 207 ? 1 : 0); }   // v5.12
+  function pwmModus(x) { var p = c.out[x].pwm; return p >= 300 && p <= 315 ? 2 : (p >= 400 && p <= 407 ? 1 : 0); }   // v5.12
   function blink(x) { return (c.out[x].mode >> 8) & 0xFF ? 1 : 0; }
   var funkCfg = { get id() { return c.funk_id; }, set id(v) { c.funk_id = v; }, get ch() { return c.funk_ch; }, set ch(v) { c.funk_ch = v; },
     get pwr() { return c.funk_pwr; }, set pwr(v) { c.funk_pwr = v; }, get rate() { return c.funk_rate; }, set rate(v) { c.funk_rate = v; },
@@ -187,7 +187,7 @@ PST.register('mock_multiswitch', function (variant, ctx) {
       // bis v5.04 / V2: ein Ordner je Ausgang (Argument = Ausgang)
       luaGetQuelle: function (x) { return q(x); }, luaGetNr: function (x) { return nr(x); }, luaGetBlink: function (x) { return blink(x); },
       luaGetBlinkOn: function (x) { return ((c.out[x].mode >> 8) & 0xFF) || 10; }, luaGetBlinkOff: function (x) { return (c.out[x].mode & 0xFF) || 10; },
-      luaGetPwmModus: function (x) { var p = c.out[x].pwm; return p >= 200 && p <= 207 ? 1 : 0; }, luaGetPwm: function (x) { return Math.min(255, c.out[x].pwm); },
+      luaGetPwmModus: function (x) { var p = c.out[x].pwm; return p >= 400 && p <= 407 ? 1 : 0; }, luaGetPwm: function (x) { return Math.min(255, c.out[x].pwm); },
       luaGetWifiAuto: function () { return c.wifi_auto ? 1 : 0; }, luaGetWifiTo: function () { return c.wifi_auto_timeout; },
       luaGetWifiAlways: function () { return c.wifi_always_on ? 1 : 0; },
       luaGetRole: function (i) { return i ? c.portc_role : c.portb_role; },
@@ -203,7 +203,7 @@ PST.register('mock_multiswitch', function (variant, ctx) {
       luaSetSelBlink: function (a, v) { var o = c.out[outSel]; if (!v) o.mode = 0; else o.mode = (((o.mode >> 8) & 0xFF) || 10) << 8 | ((o.mode & 0xFF) || 10); },
       luaSetSelBlinkOn: function (a, v) { var o = c.out[outSel]; o.mode = (v << 8) | (o.mode & 0xFF); },
       luaSetSelBlinkOff: function (a, v) { var o = c.out[outSel]; o.mode = (o.mode & 0xFF00) | v; },
-      luaSetSelPwmModus: function (a, v) { var o = c.out[outSel]; if (v === pwmModus(outSel)) return; if (v === 1) { if (boot.rc < 4) return; o.pwm = 200 + outSel; ekData |= 1 << outSel; } else if (v === 2) o.pwm = 300; else o.pwm = 255; },
+      luaSetSelPwmModus: function (a, v) { var o = c.out[outSel]; if (v === pwmModus(outSel)) return; if (v === 1) { if (boot.rc < 4) return; o.pwm = 400 + outSel; ekData |= 1 << outSel; } else if (v === 2) o.pwm = 300; else o.pwm = 255; },
       luaSetSelPwmKanal: function (a, v) { if (pwmModus(outSel) === 2) c.out[outSel].pwm = 299 + Math.max(1, Math.min(16, v)); },   // v5.12
       luaSetSelFsMode: function (a, v) { c.out[outSel].fs_mode = v; }, luaSetSelFsPwm: function (a, v) { c.out[outSel].fs_pwm = v; },
       luaSetSelLkMode: function (a, v) { c.out[outSel].lk_mode = v; }, luaSetSelLkPwm: function (a, v) { c.out[outSel].lk_pwm = v; },
@@ -214,7 +214,7 @@ PST.register('mock_multiswitch', function (variant, ctx) {
       luaSetBlink: function (x, v) { var o = c.out[x]; if (!v) o.mode = 0; else o.mode = (((o.mode >> 8) & 0xFF) || 10) << 8 | ((o.mode & 0xFF) || 10); },
       luaSetBlinkOn: function (x, v) { var o = c.out[x]; o.mode = (v << 8) | (o.mode & 0xFF); },
       luaSetBlinkOff: function (x, v) { var o = c.out[x]; o.mode = (o.mode & 0xFF00) | v; },
-      luaSetPwmModus: function (x, v) { var o = c.out[x]; if (v) { o.pwm = 200 + x; ekData |= 1 << x; } else if (o.pwm >= 200 && o.pwm <= 207) o.pwm = 255; },
+      luaSetPwmModus: function (x, v) { var o = c.out[x]; if (v) { o.pwm = 400 + x; ekData |= 1 << x; } else if (o.pwm >= 400 && o.pwm <= 407) o.pwm = 255; },
       luaSetPwm: function (x, v) { c.out[x].pwm = v; },
       luaSetTest: function (x, v) { if (v) ekData |= 1 << x; else ekData &= ~(1 << x); },
       luaSetWifiAuto: function (a, v) { c.wifi_auto = !!v; }, luaSetWifiTo: function (a, v) { c.wifi_auto_timeout = v; },
@@ -232,7 +232,7 @@ PST.register('mock_multiswitch', function (variant, ctx) {
       luaShowOutFolder: function (it, v) { var Q = ['Bit', 'Kanal_L', 'Kanal_H', 'MKan1 Bit', 'MKan2 Bit']; v.name = c.out[it.arg].name + ' (' + Q[q(it.arg)] + ' ' + nr(it.arg) + ')'; },
       luaViewNr: function (it, v) { var qq = q(it.arg); var rc = qq === 1 || qq === 2; v.name = rc ? 'RC-Kanal Nr' : 'Bit Nr'; v.max = rc ? 16 : 8; },
       luaViewBlinkTime: function (it, v) { if (!blink(it.arg)) v.hidden = true; },
-      luaViewPwm: function (it, v) { var p = c.out[it.arg].pwm; if (p >= 200 && p <= 207) { v.min = v.max = v.value; v.hidden = true; } },
+      luaViewPwm: function (it, v) { var p = c.out[it.arg].pwm; if (p >= 400 && p <= 407) { v.min = v.max = v.value; v.hidden = true; } },
       luaViewSelBlinkTime: function (it, v) { if (!blink(outSel)) v.hidden = true; },
       luaViewPwmModus: function (it, v) { if (boot.rc < 4) v.text = 'Festwert;(nur CRSF);RC-Kanal'; },
       luaViewSelPwm: function (it, v) { if (pwmModus(outSel)) { v.min = v.max = v.value; v.hidden = true; } },

@@ -6,7 +6,12 @@ Hardware und Grundlage der Firmware stammen von Der RC-Modellbauer (Ziege-One), 
 
 ## RC_Multiswitch (Basis und TXRX, ab v5.00)
 
-### v5.27 (RC_Common 1.15.0)
+### v5.28 (RC_Common 1.15.0)
+- **Fix: PWM-Festwert 200–207 ließ sich nicht einstellen.** Die Firmware merkte sich „MWprop“ als PWM-Wert 200–207. Ein Festwert in diesem Bereich (im Lua oder mit dem Schieber der Weboberfläche, der in 5er-Schritten auf 200 und 205 landet) schaltete den Ausgang deshalb unbemerkt auf MWprop um: Das Lua-Feld „PWM Festwert“ verschwand, der Ausgang blieb dauernd an und folgte MWprop. MWprop liegt jetzt auf 400–407, alle Festwerte 0–255 sind frei.
+- Gespeicherte Einstellungen werden beim ersten Start einmal umgerechnet (MWprop bleibt MWprop). Konfigurationsdateien und Flash-Sicherungen älterer Versionen werden beim Import ebenso umgerechnet.
+- Noch nicht auf Hardware getestet.
+
+## v5.27 (RC_Common 1.15.0)
 - **Neustart einheitlich (RC_Common 1.15.0).** Neue Taste „Modul neu starten“ im Reiter WLAN und neues Lua-Feld „Neustart“ (Nein/Jetzt, ID 60, wie beim CRSF-Router). Web, Lua, Firmware-Update und Werkseinstellung starten jetzt gleich neu: erst offene Einstellungen speichern, dann 0,5 s nach der Antwort neu starten.
 - **WLAN bleibt nach einem Neustart an.** War das WLAN vor dem Neustart an (auch nur per BOOT-Taste, GPIO13, Lua oder Auto-WLAN), ist es danach sofort wieder an. Vorher war es nach „Jetzt neu starten“ oder einem Update aus, solange ein RC-Signal anlag, und die Seite fand das Modul nicht mehr. Nach Strom aus gilt wie bisher „Dauerhaft an“.
 - Die Seite wartet nach einem Neustart oder Update, bis das Modul wieder antwortet, und lädt dann neu (vorher fest 5 bzw. 15 s).
