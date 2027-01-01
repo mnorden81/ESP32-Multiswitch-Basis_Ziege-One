@@ -75,7 +75,9 @@
 #include "src/RC_Common/leak_sensor.h"     // v5.08
 #include "src/RC_Common/rc_restart.h"      // v5.27: einheitlicher Neustart
 
-constexpr uint16_t Version = 527; // 5.27 - CRSF Parameter Version Number
+constexpr uint16_t Version = 528; // 5.28 - CRSF Parameter Version Number
+// v5.28: MWprop auf pwm_wert 400-407 (vorher 200-207), Festwert 200-207 schaltete
+//        sonst unbemerkt auf MWprop um (Lua-Feld "PWM Festwert" verschwand).
 // v5.26: Platinen "RC-Modellbauer D1" (bisher Basis) und "Nachbau-TXRX-D1"
 //        (ersetzt TXRX, Ausgangsreihenfolge umgekehrt).
 // v5.21: RC-System 3 (HoTT SBUS) entfernt (Einkanal "Normal" rechnete bei HoTT
@@ -114,6 +116,11 @@ static constexpr uint16_t SBUS_PWM_MAX        = 1850;
 // ======== PWM-Wert-Quellengrenze ================================
 // pwm_wert[x] >= PWM_CHANNEL_OFFSET → Kanalgesteuert (Kanal = pwm_wert - Offset)
 static constexpr int PWM_CHANNEL_OFFSET = 300;
+// v5.28: MWprop 400-407 (vorher 200-207). So bleiben alle Festwerte 0-255
+// frei: ein Festwert 200-207 schaltete vorher unbemerkt auf MWprop um.
+// Gespeicherte Werte rechnet nvsLoad() einmal um (NVS-Merker "pwmv").
+static constexpr int PWM_MWPROP_OFFSET = 400;
+static inline bool isMwProp(int pv) { return pv >= PWM_MWPROP_OFFSET && pv < PWM_MWPROP_OFFSET + 8; }
 
 // ======== MultiSwitch-Protokoll =================================
 static constexpr uint8_t MWset       = 0x01;
@@ -151,7 +158,7 @@ int     Ausgang_Kanal[8] = {0, 1, 2, 3, 4, 5, 6, 7};
 // Konfig 2/3 sind NEU und aktuell nur ueber die Web-UI konfigurierbar;
 // kanal=255 = Konfiguration ungenutzt (255 faellt in Output()/
 // evalSlotActive() aus jedem gueltigen Kanal-Bereich heraus -> immer aus,
-// ausser der zugehoerige PWM-Wert steht auf MWprop 200-207).
+// ausser der zugehoerige PWM-Wert steht auf MWprop 400-407).
 int     Ausgang_Kanal2[8] = {255, 255, 255, 255, 255, 255, 255, 255};
 int     mode2[8]          = {0, 0, 0, 0, 0, 0, 0, 0};
 int     pwm_wert2[8]      = {255, 255, 255, 255, 255, 255, 255, 255};
@@ -256,7 +263,7 @@ unsigned long lastCrsfPacket = 0;
 
 // ======== MWprop-Speicher (NEU v0.14) ===========================
 // Speichert duty-Werte (0–255) für bis zu 8 proportionale CRSF-Kanäle.
-// Verwendung: pwm_wert[x] = 200..207 → wm_prop_value[pwm_wert[x]-200]
+// Verwendung: pwm_wert[x] = 400..407 → wm_prop_value[pwm_wert[x]-400] (v5.28, vorher 200..207)
 uint8_t wm_prop_value[8] = {255, 255, 255, 255, 255, 255, 255, 255};
 
 // ======== Konfiguration (aus NVS) ===============================
@@ -404,6 +411,7 @@ static void nvsWriteNow() {
     leakNvsSave(p, g_leak[0], 0);     // v5.08: Leckagesensor UART B (RC_Common)
     leakNvsSave(p, g_leak[1], 1);     // v5.24: Leckagesensor UART C
     funkConfigSave(p, g_funk);        // v5.01
+    p.putUChar("pwmv", 1);            // v5.28: MWprop liegt auf 400-407
     // v4.05: gemeinsame Schluessel aus RC_Common (settings_common.h)
     RcCommonSettings s;
     commonToSettings(s);
@@ -471,6 +479,15 @@ static void nvsLoad() {
         snprintf(key, sizeof(key), "lkv%d", i); lk_pwm[i]  = p.getUChar(key, 255);
         if (fs_mode[i] >= FS_MODE_COUNT) fs_mode[i] = 0;
         if (lk_mode[i] >= LK_MODE_COUNT) lk_mode[i] = 0;
+    }
+    // v5.28: MWprop von 200-207 auf 400-407 umrechnen (einmal, bis der
+    // Merker "pwmv" mit dem naechsten Speichern geschrieben ist)
+    if (!p.isKey("pwmv")) {
+        for (int i = 0; i < 8; i++) {
+            if (pwm_wert[i]  >= 200 && pwm_wert[i]  <= 207) pwm_wert[i]  += 200;
+            if (pwm_wert2[i] >= 200 && pwm_wert2[i] <= 207) pwm_wert2[i] += 200;
+            if (pwm_wert3[i] >= 200 && pwm_wert3[i] <= 207) pwm_wert3[i] += 200;
+        }
     }
     g_leak_run = p.getUChar("lknl", 30);   // v5.12
     g_led_rgb = p.getBool("ledrgb", STATUS_LED_RGB_DEFAULT);   // v4.10
@@ -836,7 +853,7 @@ static void setKanalQuelleNr(int x, uint8_t quelle, uint8_t nr) {
 // PWM-Modus: 0=Festwert, 1=MWprop, 2=Kanal (v5.12, pwm_wert 300-315)
 static uint8_t getPwmModus(int x) {
     if (pwm_wert[x] >= PWM_CHANNEL_OFFSET && pwm_wert[x] < PWM_CHANNEL_OFFSET + 16) return 2;
-    return (pwm_wert[x] >= 200 && pwm_wert[x] <= 207) ? 1 : 0;
+    return isMwProp(pwm_wert[x]) ? 1 : 0;
 }
 
 // ── Lua Funk 27-34 (v5.01, seit v5.05 neue IDs), wirken nach einem Neustart ──
@@ -983,7 +1000,7 @@ static void    luaSetPwmModus(uint8_t x, uint8_t v) {
     if (v == alt) return;
     if (v == 1) {
         if (!rcIsCrsf(RC_System_boot)) return;   // MWprop nur bei CRSF
-        pwm_wert[x] = 200 + x;        // MWprop
+        pwm_wert[x] = PWM_MWPROP_OFFSET + x;   // MWprop
         einkanal_Data |= (1 << x);    // Ausgang einschalten
     } else if (v == 2) {
         pwm_wert[x] = PWM_CHANNEL_OFFSET;   // v5.12: Kanal 1, Nummer im Feld "PWM Kanal"
@@ -1322,23 +1339,23 @@ static void bootButtonCheck() {
 
 // ======== PWM-Duty aus einem PWM-Wert ermitteln (NEU v0.14) ======
 // Unterstützt drei Quellen:
-//   pv < 200                → Festwert (direkt als uint8_t)
-//   pv 200..207             → wm_prop_value[pv-200] (MWprop)
+//   pv 0..255               → Festwert (direkt als uint8_t)
+//   pv 400..407             → wm_prop_value[pv-400] (MWprop, v5.28)
 //   pv >= PWM_CHANNEL_OFFSET → Kanalgesteuert (SBUS/CRSF-Kanal)
 // NEU V3.10: nimmt den PWM-Wert direkt entgegen statt intern pwm_wert[x] zu
 // lesen - noetig, weil je nach aktiver Konfiguration (1/2/3, siehe Output())
 // pwm_wert[x]/pwm_wert2[x]/pwm_wert3[x] gelten kann.
 static uint8_t getPwmDuty(int pv) {
-    if (pv >= PWM_CHANNEL_OFFSET) {
+    if (pv >= PWM_CHANNEL_OFFSET && pv < PWM_CHANNEL_OFFSET + 16) {
         // Kanal-gemappter PWM-Wert
         // v5.12: auf 0-255 begrenzt (CRSF-Minimum 172 ergab vorher ~252)
         int k = pv - PWM_CHANNEL_OFFSET;
         if (k > 15) return 0;
         long v = map(channel_output[k], SBUS_PWM_MIN, SBUS_PWM_MAX, 0, PWM_MAX);
         return (uint8_t)constrain(v, 0L, (long)PWM_MAX);
-    } else if (pv >= 200 && pv <= 207) {
-        // MWprop-Kanal (NEU v0.14)
-        return wm_prop_value[pv - 200];
+    } else if (isMwProp(pv)) {
+        // MWprop-Kanal (NEU v0.14, v5.28 Bereich 400-407)
+        return wm_prop_value[pv - PWM_MWPROP_OFFSET];
     } else {
         return (uint8_t)pv;
     }
@@ -1349,9 +1366,9 @@ static uint8_t getPwmDuty(int pv) {
 // dieselbe Logik, die vorher direkt inline in Output() stand, jetzt als
 // Helfer, damit sie fuer bis zu 3 Konfigurationen pro Ausgang wiederverwendet
 // werden kann. k=255 (Konfiguration ungenutzt) faellt aus jedem gueltigen
-// Bereich heraus -> liefert false, ausser MWprop (pv 200-207) ist gesetzt.
+// Bereich heraus -> liefert false, ausser MWprop (pv 400-407) ist gesetzt.
 static bool evalSlotActive(int k, int pv, uint16_t d) {
-    if (pv >= 200 && pv <= 207) return true;  // MWprop: Ausgang immer an
+    if (isMwProp(pv)) return true;            // MWprop: Ausgang immer an
     if (k < 20)                 return bitRead(d, k);
     if (k >= 20 && k < 40)      return (channel_output[k-20] < SBUS_LOW_THRESHOLD);
     if (k >= 40 && k < 60)      return (channel_output[k-40] > SBUS_HIGH_THRESHOLD);
