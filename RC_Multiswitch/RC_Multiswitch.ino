@@ -75,7 +75,9 @@
 #include "src/RC_Common/leak_sensor.h"     // v5.08
 #include "src/RC_Common/rc_restart.h"      // v5.27: einheitlicher Neustart
 
-constexpr uint16_t Version = 530; // 5.30 - CRSF Parameter Version Number
+constexpr uint16_t Version = 531; // 5.31 - CRSF Parameter Version Number
+// v5.31: Lua "Bit Nr" und "RC-Kanal Nr" sind zwei Felder (ELRS-Lua liest Feldnamen
+//        nur beim ersten Laden, das Umbenennen je nach Quelle kam nicht an).
 // v5.28: MWprop auf pwm_wert 400-407 (vorher 200-207), Festwert 200-207 schaltete
 //        sonst unbemerkt auf MWprop um (Lua-Feld "PWM Festwert" verschwand).
 // v5.26: Platinen "RC-Modellbauer D1" (bisher Basis) und "Nachbau-TXRX-D1"
@@ -927,7 +929,7 @@ static void luaViewFunkInfo(uint8_t, LuaView& v, char* buf) {
 // Argument die Ausgang- bzw. UART-Nummer. Schreiben ist auf min/max der
 // gerade gesendeten Ansicht begrenzt.
 static constexpr uint8_t OUTS_FI          = 5;    // v5.05: Ordner "Ausgaenge"
-static constexpr uint8_t CRSF_PARAM_COUNT = 60;   // v5.27: Neustart (60), v5.24: Leck UART C (54-59); v5.06: +3 LiPo (35-37), v5.07: Werkseinstellung (38-41), v5.08: Leck (42-46), v5.10: Leck Schwelle (47), v5.12: PWM Kanal, Failsafe, Leck-Aktion (48-53)
+static constexpr uint8_t CRSF_PARAM_COUNT = 61;   // v5.31: Test (61), v5.27: Neustart (60), v5.24: Leck UART C (54-59); v5.06: +3 LiPo (35-37), v5.07: Werkseinstellung (38-41), v5.08: Leck (42-46), v5.10: Leck Schwelle (47), v5.12: PWM Kanal, Failsafe, Leck-Aktion (48-53)
 static LuaItem luaItems[CRSF_PARAM_COUNT + 1];
 static LuaMenu luaMenu(luaItems, CRSF_PARAM_COUNT + 1);
 
@@ -965,12 +967,11 @@ static uint8_t luaGetQuelle(uint8_t x)            { return getKanalQuelle(x); }
 static void    luaSetQuelle(uint8_t x, uint8_t v) { setKanalQuelleNr(x, v, getKanalNr(x)); nvsSave(); }  // Nr bleibt
 static uint8_t luaGetNr(uint8_t x)                { return getKanalNr(x); }
 static void    luaSetNr(uint8_t x, uint8_t v)     { setKanalQuelleNr(x, getKanalQuelle(x), v); nvsSave(); }
-static void    luaViewNr(uint8_t x, LuaView& v, char*) {
-    uint8_t q = getKanalQuelle(x);
-    bool rc = (q == 1 || q == 2);   // Kanal_L/Kanal_H: RC-Kanal 1-16, sonst Bit 1-8
-    v.name = rc ? "RC-Kanal Nr" : "Bit Nr";
-    v.max  = rc ? 16 : 8;
-}
+// v5.31: zwei Felder statt Umbenennen. Das ELRS-Lua liest den Namen eines
+// Feldes nur beim ersten Laden, das Ein-/Ausblenden dagegen bei jeder Aenderung.
+static bool    luaQuelleIstKanal(uint8_t x) { uint8_t q = getKanalQuelle(x); return q == 1 || q == 2; }   // Kanal_L/Kanal_H
+static void    luaViewBitNr(uint8_t x, LuaView& v, char*)   { if (luaQuelleIstKanal(x))  v.hidden = true; }   // Bit 1-8
+static void    luaViewKanalNr(uint8_t x, LuaView& v, char*) { if (!luaQuelleIstKanal(x)) v.hidden = true; }   // RC-Kanal 1-16
 
 static uint8_t luaGetBlink(uint8_t x) { return ((mode[x] >> 8) & 0xFF) ? 1 : 0; }
 static void    luaSetBlink(uint8_t x, uint8_t v) {
@@ -1067,7 +1068,8 @@ static uint8_t luaGetSelQuelle(uint8_t)              { return luaGetQuelle(luaOu
 static void    luaSetSelQuelle(uint8_t, uint8_t v)   { luaSetQuelle(luaOutSel, v); }
 static uint8_t luaGetSelNr(uint8_t)                  { return luaGetNr(luaOutSel); }
 static void    luaSetSelNr(uint8_t, uint8_t v)       { luaSetNr(luaOutSel, v); }
-static void    luaViewSelNr(uint8_t, LuaView& v, char* b) { luaViewNr(luaOutSel, v, b); }
+static void    luaViewSelBitNr(uint8_t, LuaView& v, char* b)   { luaViewBitNr(luaOutSel, v, b); }
+static void    luaViewSelKanalNr(uint8_t, LuaView& v, char* b) { luaViewKanalNr(luaOutSel, v, b); }
 static uint8_t luaGetSelBlink(uint8_t)               { return luaGetBlink(luaOutSel); }
 static void    luaSetSelBlink(uint8_t, uint8_t v)    { luaSetBlink(luaOutSel, v); }
 static void    luaViewSelBlinkTime(uint8_t, LuaView& v, char* b) { luaViewBlinkTime(luaOutSel, v, b); }
@@ -1186,13 +1188,13 @@ static void buildLuaMenu() {
     m.select(A + 1, A, "Ausgang Nr", "1;2;3;4;5;6;7;8", luaGetOutNr, luaSetOutNr);
     m.select(A + 2, A, "Name", "-", luaGetZero, nullptr)->view = luaShowOutName;
     m.select(A + 3, A, "Ausgang-Quelle", "Einzelkanal;Kanal_L;Kanal_H;MKan1;MKan2", luaGetSelQuelle, luaSetSelQuelle);
-    m.u8(A + 4, A, "Bit Nr", 1, 8, "", luaGetSelNr, luaSetSelNr)->view = luaViewSelNr;
-    m.select(A + 5, A, "Blink", "Dauerlicht;Blinken", luaGetSelBlink, luaSetSelBlink);
-    m.u8(A + 6, A, "Blink AN *10ms", 1, 250, "", luaGetSelBlinkOn, luaSetSelBlinkOn)->view = luaViewSelBlinkTime;
-    m.u8(A + 7, A, "Blink AUS *10ms", 1, 250, "", luaGetSelBlinkOff, luaSetSelBlinkOff)->view = luaViewSelBlinkTime;
-    m.select(A + 8, A, "PWM Modus", "Festwert;MWprop (Kanal=Ausgang);RC-Kanal", luaGetSelPwmModus, luaSetSelPwmModus)->view = luaViewPwmModus;
-    m.u8(A + 9, A, "PWM Festwert", 0, 255, "", luaGetSelPwm, luaSetSelPwm)->view = luaViewSelPwm;
-    m.select(A + 10, A, "Test", "Aus;Ein", luaGetTest, luaSetSelTest);
+    m.u8(A + 4, A, "Bit Nr", 1, 8, "", luaGetSelNr, luaSetSelNr)->view = luaViewSelBitNr;
+    m.u8(A + 5, A, "RC-Kanal Nr", 1, 16, "", luaGetSelNr, luaSetSelNr)->view = luaViewSelKanalNr;   // v5.31
+    m.select(A + 6, A, "Blink", "Dauerlicht;Blinken", luaGetSelBlink, luaSetSelBlink);
+    m.u8(A + 7, A, "Blink AN *10ms", 1, 250, "", luaGetSelBlinkOn, luaSetSelBlinkOn)->view = luaViewSelBlinkTime;
+    m.u8(A + 8, A, "Blink AUS *10ms", 1, 250, "", luaGetSelBlinkOff, luaSetSelBlinkOff)->view = luaViewSelBlinkTime;
+    m.select(A + 9, A, "PWM Modus", "Festwert;MWprop (Kanal=Ausgang);RC-Kanal", luaGetSelPwmModus, luaSetSelPwmModus)->view = luaViewPwmModus;
+    m.u8(A + 10, A, "PWM Festwert", 0, 255, "", luaGetSelPwm, luaSetSelPwm)->view = luaViewSelPwm;
     m.folder(16, 0, "WLAN");
     m.select(17, 16, "Auto-Failsafe", "Aus;Ein", luaGetWifiAuto, luaSetWifiAuto);
     m.u8(18, 16, "Auto Timeout", 5, 240, "s", luaGetWifiTo, luaSetWifiTo);
@@ -1249,7 +1251,9 @@ static void buildLuaMenu() {
     leakLuaAdd(m, 54, 20, &LEAK2_HOOKS, 1, 'C');
     // v5.27: Neustart (wie CRSF-Router), wirkt 500 ms nach der Antwort
     m.select(60, 0, "Neustart", "Nein;Jetzt", luaGetRestart, luaSetRestart);
-    static_assert(42 + LEAK_LUA_FIELDS - 1 + 6 + LEAK_LUA_FIELDS + 1 == CRSF_PARAM_COUNT, "Lua-Feldnummern nicht lueckenlos");
+    // v5.31: "Test" ans Ende des Ordners Ausgaenge (ID A + 10 ist jetzt PWM Festwert)
+    m.select(61, A, "Test", "Aus;Ein", luaGetTest, luaSetSelTest);
+    static_assert(42 + LEAK_LUA_FIELDS - 1 + 6 + LEAK_LUA_FIELDS + 1 + 1 == CRSF_PARAM_COUNT, "Lua-Feldnummern nicht lueckenlos");
 }
 
 // ======== Webinterface ==========================================

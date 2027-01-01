@@ -4,6 +4,11 @@ Dieses Repo enthält nur noch **RC_Multiswitch** (`RC_Multiswitch/`) für die Pl
 
 Hardware und Grundlage der Firmware stammen von Der RC-Modellbauer (Ziege-One), siehe README.
 
+## v5.31 (RC_Common 1.15.2)
+- **Fix: Im Lua stand unter „Ausgang-Quelle“ Kanal_L/Kanal_H oft weiter „Bit Nr“ statt „RC-Kanal Nr“ (und umgekehrt).** Die Funktion war richtig, nur die Beschriftung nicht: Die Firmware hat das Feld je nach Quelle umbenannt, das ELRS-Lua am Sender liest Feldnamen aber nur beim ersten Laden. Jetzt sind es zwei Felder, „Bit Nr“ (1–8, bei Einzelkanal, MKan1, MKan2) und „RC-Kanal Nr“ (1–16, bei Kanal_L, Kanal_H). Es ist immer nur das passende zu sehen, auch direkt nach dem Umstellen der Quelle.
+- „Test“ steht dafür jetzt am Ende des Ordners „Ausgänge“. Die übrigen Lua-Feldnummern bleiben, Einstellungen bleiben erhalten.
+- Noch nicht auf Hardware getestet.
+
 ## v5.30 (RC_Common 1.15.2)
 - **Fix: Lua-Menü über Funk lief mit der vorigen Version langsam (RC_Common 1.15.2).** Die neue Sendebremse ließ bei Stau auch Pakete mit Lua-Anfragen aus, der Sender musste dann nachfragen. Pakete mit Lua, Kommandos oder Telemetrie haben jetzt Vorrang (bis 16 statt 6 offene Pakete), nur reine Kanal-Frames werden bei Stau ausgelassen.
 - **Funk sendet jetzt mit 6 Mbit/s statt 1 Mbit/s** (wie schon der WM-Modus). Eine Zentrale schickt jedes Paket einzeln an jeden Teilnehmer, bei 4 Teilnehmern 400 Pakete pro Sekunde. Mit 1 Mbit/s war die Luft so voll, dass am D1 Mini rund 40 % davon ausfielen (Verlust-Anzeige beim Teilnehmer). Alle Teile empfangen jede Rate, ältere Firmware bleibt kompatibel. Die Reichweite ist etwas geringer, im Modell spielt das keine Rolle.
