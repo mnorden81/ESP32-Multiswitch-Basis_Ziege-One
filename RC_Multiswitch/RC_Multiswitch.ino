@@ -75,7 +75,7 @@
 #include "src/RC_Common/leak_sensor.h"     // v5.08
 #include "src/RC_Common/rc_restart.h"      // v5.27: einheitlicher Neustart
 
-constexpr uint16_t Version = 528; // 5.28 - CRSF Parameter Version Number
+constexpr uint16_t Version = 529; // 5.29 - CRSF Parameter Version Number
 // v5.28: MWprop auf pwm_wert 400-407 (vorher 200-207), Festwert 200-207 schaltete
 //        sonst unbemerkt auf MWprop um (Lua-Feld "PWM Festwert" verschwand).
 // v5.26: Platinen "RC-Modellbauer D1" (bisher Basis) und "Nachbau-TXRX-D1"
